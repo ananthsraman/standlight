@@ -5,7 +5,7 @@
 // in front; a chip shows when it is on.
 import { state } from './db.js';
 import { h, toast, sheet, reduceMotion } from './util.js';
-import { features, createGestureDetector, WINK, TURN } from './facegesture.js';
+import { features, createGestureDetector, LIMITS } from './facegesture.js';
 
 const SCRIPTS = ['tf-core.min.js', 'tf-backend-webgl.min.js', 'tf-converter.min.js', 'face-detection.min.js', 'face-landmarks-detection.min.js'].map(f => 'vendor/tfjs/' + f);
 const FRAME_MS = 80; // about 12 checks a second
@@ -71,7 +71,7 @@ export async function startFaceTurns(onTurn, parent, opts = {}) {
     me.cam = await (hooks.camera ? hooks.camera() : realCamera());
     if (me.stopped) { me.cam.stop(); return; }
     if (opts.preview && me.cam.video) { me.cam.video.classList.add('face-preview'); opts.preview.append(me.cam.video); }
-    const det = createGestureDetector(mode, hooks.detectorOpts);
+    const det = createGestureDetector(mode, { sensitivity: state.settings.faceSensitivity, ...hooks.detectorOpts });
     setChip('calibrating');
     const tick = async () => {
       if (me.stopped) return;
@@ -112,6 +112,7 @@ export function tryFaceGestures() {
   const preview = h('div', { class: 'face-preview-box', 'aria-hidden': 'true' });
   const meter = (label, mark) => { const fill = h('i'), row = h('div', { class: 'face-meter' }, h('span', {}, label), h('b', {}, fill, h('s', { style: { left: mark + '%' } }))); return { row, fill }; };
   const clamp01 = v => Math.max(0, Math.min(1, v));
+  const { wink: WINK, turn: TURN } = LIMITS[state.settings.faceSensitivity] || LIMITS.standard;
   let meters, onFrame;
   if (mode === 'wink') {
     const R = meter('Right eye', WINK / 1.2 * 100), L = meter('Left eye', WINK / 1.2 * 100);

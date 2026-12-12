@@ -2073,6 +2073,19 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
   assert(/applied to 1 scores already in the library/.test(logs.map(l => l[0]).join(' ')), 'reports what it applied');
 });
 // ---------------- Face-gesture page turns ----------------
+test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
+  const G = await import('../js/facegesture.js');
+  const run = (frames, sensitivity) => { const d = G.createGestureDetector('head', { calibrationFrames: 3, holdMs: 50, cooldownMs: 100, sensitivity }); let t = 0, out = [];
+    for (const f of frames) { const g = d.feed(f, t += 20); if (g) out.push(g); } return out; };
+  const at = yaw => ({ right: 0.3, left: 0.3, yaw }), rest = Array(4).fill(at(0));
+  // the player settles 0.08 to one side (still "middle"), then turns right by 0.24 from where they now sit
+  const drift = Array(80).fill(at(0.08)), turn = Array(6).fill(at(0.08 - 0.24)), back = Array(6).fill(at(0.08));
+  eq(run([...rest, ...drift, ...turn, ...back, ...turn]), ['next', 'next'], 'turns counted from the new resting position, and re-armed after returning');
+  const small = Array(6).fill(at(-0.19));
+  eq(run([...rest, ...small], 'standard'), [], 'standard: a 0.19 turn is not enough');
+  eq(run([...rest, ...small], 'high'), ['next'], 'more sensitive: it is');
+  eq(run([...rest, ...Array(30).fill(at(-0.19))], 'high'), ['next'], 'holding the turn still turns only once');
+});
 test('Face gestures: a wink counts when the open eye squints too, as it does on a real face; a blink still does not', async () => {
   const G = await import('../js/facegesture.js');
   const run = (frames) => { const d = G.createGestureDetector('wink', { calibrationFrames: 3, holdMs: 50, cooldownMs: 100 }); let t = 0, out = [];
