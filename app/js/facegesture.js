@@ -29,12 +29,15 @@ const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floo
 // feed(frame, ms) takes features() output (null when no face is seen) and returns 'next', 'prev' or null.
 // A gesture has to be held for HOLD ms; after a turn the face has to return to neutral before the next one,
 // and nothing turns within COOLDOWN ms of the last turn.
+// Thresholds, shared with the Try panel's meters: a closed eye is under WINK of its resting openness and at least
+// GAP below the other eye; a head turn moves the nose TURN eye-widths from where it rested.
+export const WINK = 0.6, GAP = 0.3, TURN = 0.22;
 export function createGestureDetector(mode, opts = {}) {
   const CAL = opts.calibrationFrames ?? 15, HOLD = opts.holdMs ?? 150, COOLDOWN = opts.cooldownMs ?? 700, LOST = opts.lostMs ?? 1000;
   const cal = [];
   let base = null, cand = null, armed = true, lastTurn = -1e9, lastSeen = -1e9;
   const api = {
-    status: 'calibrating',
+    status: 'calibrating', readout: null,
     reset() { cal.length = 0; base = null; cand = null; armed = true; api.status = 'calibrating'; },
     feed(f, t) {
       if (!f) { if (t - lastSeen > LOST) { cand = null; api.status = base ? 'noface' : 'calibrating'; } return null; }
@@ -45,16 +48,18 @@ export function createGestureDetector(mode, opts = {}) {
         return null;
       }
       api.status = 'watching';
+      // Each eye's openness relative to its resting value (1 = as open as at calibration), and head turn
+      const r = base.right ? f.right / base.right : 1, l = base.left ? f.left / base.left : 1, dy = f.yaw - base.yaw;
+      api.readout = { right: r, left: l, turn: dy };
       let g = null, neutral;
       if (mode === 'head') {
-        const dy = f.yaw - base.yaw;
-        if (dy < -0.22) g = 'next'; else if (dy > 0.22) g = 'prev';
+        if (dy < -TURN) g = 'next'; else if (dy > TURN) g = 'prev';
         neutral = Math.abs(dy) < 0.1;
       } else {
-        const rClosed = f.right < base.right * 0.55, lClosed = f.left < base.left * 0.55;
-        const rOpen = f.right > base.right * 0.78, lOpen = f.left > base.left * 0.78;
-        if (rClosed && lOpen) g = 'next'; else if (lClosed && rOpen) g = 'prev'; // both closed is a blink: nothing
-        neutral = rOpen && lOpen;
+        // A real wink also squints the open eye, so the other eye only has to stay clearly more open.
+        // Both eyes closed together is a blink: nothing.
+        if (r < WINK && l - r > GAP) g = 'next'; else if (l < WINK && r - l > GAP) g = 'prev';
+        neutral = r > 0.75 && l > 0.75;
       }
       if (neutral) armed = true;
       if (!g || !armed) { cand = null; return null; }
