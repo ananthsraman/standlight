@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- Switch from forScore: forScore's own backups (Tools › Backup, automatic backups included) were reported as having no music. They hold the library details but no PDFs. Standlight now reads them: titles, tempos, bookmarks and setlists go to the matching scores already imported, and the import says what the backup holds and how many scores it matched. The forScore steps in the Import screen and user guide now match forScore's Backup menu.
+
 ## [1.14.0] - 2026-12-12
 
 ### Added

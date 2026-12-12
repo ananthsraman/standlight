@@ -20,6 +20,8 @@ export async function importForScoreFile(file, destPath = '', ui = null) {
   const result = { added: 0, scores: [], meta: 0 };
   const log = (m, c) => ui && ui.log(m, c);
 
+  if (td.decode(bytes.slice(0, 12)) === '<--4SBV02-->') return importBackupV2(bytes, file.name, log, result);
+
   if (isZip(bytes)) {
     const files = await unzip(bytes);
     const pdfs = [], metas = [];
@@ -67,8 +69,8 @@ export async function importForScoreFile(file, destPath = '', ui = null) {
     mine(obj, records, setlists);
     const n = applyRecordsToLibrary(records);
     await applySetlists(setlists, log);
-    // A 4SB "backup" (not archive) has no PDFs: metadata applies to files you've already imported.
-    log(`forScore metadata: updated ${n} existing scores, ${setlists.length} setlists. ` + (n === 0 ? 'Tip: import your PDFs first (or use a 4SB Archive), then import this backup again.' : ''));
+    // Metadata only: it applies to PDFs already in the library
+    log(`forScore metadata: updated ${n} existing scores, ${setlists.length} setlists.` + (n === 0 ? ' None of these scores are in the library yet; once their PDFs are imported, importing this file again applies it.' : ''));
     // Also carve any embedded PDFs (4sc containers)
   }
 
@@ -81,7 +83,52 @@ export async function importForScoreFile(file, destPath = '', ui = null) {
       if (!r.duplicate) { result.added++; result.scores.push(r.score); }
     } catch (e) { log(`${file.name} part ${i}: ${e.message}`, 'err'); }
   }
-  if (!carved.length && !isXml(bytes) && !isBplist(bytes)) log(`${file.name}: no music found inside. In forScore use Tools › Backup › Archive, or share scores as PDF.`, 'err');
+  if (!carved.length && !isXml(bytes) && !isBplist(bytes)) log(`${file.name}: no music found inside. forScore shares scores as PDFs: select them, then Share › Save to Files.`, 'err');
+  return result;
+}
+
+// forScore's own backup (Tools › Backup; automatic backups too): "<--4SBV02-->", then records of
+// [16-byte decimal name length][16-byte decimal size][name][payload], to the end of the file. The first record is the
+// library: gzip of a plist keyed "<file>|<field>", "<file>|<page>|<field>" and "&SET;<setlist>" (items {FilePath,
+// Title}). The others are pen layers named "<file>|<page>.png". There are no PDFs in it.
+export function read4sbV2(bytes) {
+  const num = (a, b) => parseInt(td.decode(bytes.slice(a, b)).trim(), 10);
+  const recs = []; let i = 12;
+  while (i + 32 <= bytes.length) {
+    const nl = num(i, i + 16), sz = num(i + 16, i + 32); if (!(nl >= 0 && sz >= 0)) break;
+    const start = i + 32 + nl; if (start + sz > bytes.length) break;
+    recs.push({ name: td.decode(bytes.slice(i + 32, start)), data: bytes.subarray(start, start + sz) }); i = start + sz;
+  }
+  return recs;
+}
+async function importBackupV2(bytes, fname, log, result) {
+  const recs = read4sbV2(bytes);
+  let lib;
+  try { lib = parseAnyPlist(window.fflate.gunzipSync(recs[0].data)) || {}; }
+  catch (e) { log(`${fname}: the library inside this forScore backup is not readable (${e.message}).`, 'err'); return result; }
+  const files = new Map(), setlists = [];
+  for (const [k, v] of Object.entries(lib)) {
+    if (k.startsWith('&SET;')) { setlists.push({ title: k.slice(5), items: (Array.isArray(v) ? v : []).map(it => ({ kind: 'score', path: String(it?.FilePath || ''), title: String(it?.Title || '') })) }); continue; }
+    const parts = k.split('|'); if (parts.length !== 2 || !/\.pdf$/i.test(parts[0])) continue;
+    const r = files.get(parts[0]) || { file: parts[0] }; files.set(parts[0], r);
+    if (parts[1] === 'bookmarks') r.bookmarks = (Array.isArray(v) ? v : []).map(b => ({ title: String(b?.Title || 'Bookmark'), page: Math.max(1, parseInt(b?.['First Page']) || 1) }));
+    else if (['title', 'bpm', 'composer', 'composers', 'genre', 'genres', 'tags', 'key', 'rating', 'difficulty'].includes(parts[1])) r[parts[1].replace(/^(composer|genre)$/, '$1s')] = v;
+  }
+  const pens = recs.slice(1).filter(r => /\.png$/i.test(r.name)).length;
+  const idx = new Map([...files.values()].map(r => [r.file.toLowerCase(), r]));
+  let matched = 0, bms = 0;
+  for (const s of [...state.scores.values()]) {
+    const r = !s.deletedAt && s.filename && idx.get(s.filename.toLowerCase()); if (!r) continue;
+    Object.assign(s, toMeta(r)); await saveScore(s); matched++;
+    const have = new Set([...state.bookmarks.values()].filter(b => b.scoreId === s.id).map(b => b.title));
+    for (const b of r.bookmarks || []) if (!have.has(b.title)) { const p = Math.min(b.page, s.pageCount || b.page); await saveBookmark({ id: uid('b_'), scoreId: s.id, title: b.title, start: p, end: p }); bms++; }
+  }
+  // Setlists only once some of their scores are here; otherwise they'd be all placeholders
+  if (matched) await applySetlists(setlists, log);
+  result.meta = matched;
+  const what = `${fname}: this forScore backup lists ${files.size} scores and ${setlists.length} setlists` + (pens ? `, with pen markings on ${pens} pages` : '') + ', but holds no PDFs (forScore backups leave them out).';
+  if (matched) log(`${what} Titles and details applied to ${matched} scores already in the library; ${bms} bookmarks and ${setlists.length} setlists added. ${files.size - matched} of its scores are not in the library. Pen markings from forScore are not imported.`);
+  else log(`${what} None of those scores are in the library yet. Once their PDFs are imported (in forScore: select the scores, then Share › Save to Files), importing this backup again adds their titles, bookmarks and setlists.`, 'err');
   return result;
 }
 
