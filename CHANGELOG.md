@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-12
+
 ### Added
 - A second historical scan in *Sample Music*: Arban's *First Studies* Nos. 1–14 from Carl Fischer's 1893 printing (plate 3654, scan from archive.org via IMSLP), in *Demo › Brass*, with a bookmark for each group of studies. The tour still uses the modern engraving of the same studies, so the two can be compared.
 
