@@ -32,7 +32,10 @@ const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floo
 // Thresholds, shared with the Try panel's meters: a closed eye is under WINK of its resting openness and at least
 // GAP below the other eye; a head turn moves the nose TURN eye-widths from where it rested.
 export const WINK = 0.6, GAP = 0.3, TURN = 0.22;
+// "More sensitive" (Settings): a little less distance needed; the hold, cooldown and return-to-middle guards stay
+export const LIMITS = { standard: { wink: WINK, gap: GAP, turn: TURN }, high: { wink: 0.68, gap: 0.24, turn: 0.17 } };
 export function createGestureDetector(mode, opts = {}) {
+  const lim = LIMITS[opts.sensitivity] || LIMITS.standard;
   const CAL = opts.calibrationFrames ?? 15, HOLD = opts.holdMs ?? 150, COOLDOWN = opts.cooldownMs ?? 700, LOST = opts.lostMs ?? 1000;
   const cal = [];
   let base = null, cand = null, armed = true, lastTurn = -1e9, lastSeen = -1e9;
@@ -50,15 +53,18 @@ export function createGestureDetector(mode, opts = {}) {
       api.status = 'watching';
       // Each eye's openness relative to its resting value (1 = as open as at calibration), and head turn
       const r = base.right ? f.right / base.right : 1, l = base.left ? f.left / base.left : 1, dy = f.yaw - base.yaw;
-      api.readout = { right: r, left: l, turn: dy };
+      api.readout = { right: r, left: l, turn: dy, limits: lim };
       let g = null, neutral;
       if (mode === 'head') {
-        if (dy < -TURN) g = 'next'; else if (dy > TURN) g = 'prev';
+        if (dy < -lim.turn) g = 'next'; else if (dy > lim.turn) g = 'prev';
         neutral = Math.abs(dy) < 0.1;
+        // The resting position follows the player slowly while the head is near the middle, so settling a little
+        // to one side during a long piece doesn't eat into the turn or stop the next turn from being armed
+        if (neutral) base.yaw += 0.03 * (f.yaw - base.yaw);
       } else {
         // A real wink also squints the open eye, so the other eye only has to stay clearly more open.
         // Both eyes closed together is a blink: nothing.
-        if (r < WINK && l - r > GAP) g = 'next'; else if (l < WINK && r - l > GAP) g = 'prev';
+        if (r < lim.wink && l - r > lim.gap) g = 'next'; else if (l < lim.wink && r - l > lim.gap) g = 'prev';
         neutral = r > 0.75 && l > 0.75;
       }
       if (neutral) armed = true;

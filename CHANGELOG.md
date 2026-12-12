@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- Face gestures, head turn: some turns were missed when the head settled a little to one side during a piece. The resting position now follows the head slowly while it is near the middle. Settings › Page Turning has a new Face gesture sensitivity choice: Standard (unchanged) or More sensitive, which needs a slightly smaller wink or turn. The hold, the pause between turns and the return to the middle are unchanged.
 - Switch from forScore: forScore's own backups (Tools › Backup, automatic backups included) were reported as having no music. They hold the library details but no PDFs. Standlight now reads them: titles, tempos, bookmarks and setlists go to the matching scores already imported, and the import says what the backup holds and how many scores it matched. The forScore steps in the Import screen and user guide now match forScore's Backup menu.
 
 ## [1.14.0] - 2026-12-12
