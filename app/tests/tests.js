@@ -2042,6 +2042,19 @@ test('An open score names the page title and the reader landmark; closing restor
   await Vw.closeViewer(); eq(document.title, 'Standlight', 'title restored');
 });
 // ---------------- Face-gesture page turns ----------------
+test('Face gestures: a wink counts when the open eye squints too, as it does on a real face; a blink still does not', async () => {
+  const G = await import('../js/facegesture.js');
+  const run = (frames) => { const d = G.createGestureDetector('wink', { calibrationFrames: 3, holdMs: 50, cooldownMs: 100 }); let t = 0, out = [];
+    for (const f of frames) { const g = d.feed(f, t += 20); if (g) out.push(g); } return { out, d }; };
+  const open = { right: 0.3, left: 0.3, yaw: 0 }, rest = Array(4).fill(open);
+  // right eye shut, left squinting to two thirds of its resting openness
+  let r = run([...rest, ...Array(6).fill({ right: 0.08, left: 0.2, yaw: 0 })]); eq(r.out, ['next'], 'right wink with a squint turns forward');
+  assert(r.d.readout && r.d.readout.right < 0.3 && r.d.readout.left > 0.6, 'and the readout shows each eye relative to rest');
+  r = run([...rest, ...Array(6).fill({ right: 0.2, left: 0.06, yaw: 0 })]); eq(r.out, ['prev'], 'left wink with a squint turns back');
+  r = run([...rest, ...Array(6).fill({ right: 0.07, left: 0.08, yaw: 0 })]); eq(r.out, [], 'a blink turns nothing');
+  r = run([...rest, ...Array(6).fill({ right: 0.16, left: 0.2, yaw: 0 })]); eq(r.out, [], 'both eyes narrowed together turns nothing');
+});
+
 // Real landmarks from a public-domain portrait (Albert Einstein, 1947; Wikimedia Commons), eyes open.
 // Closing an eye moves its upper-lid points onto the lower lid.
 async function faceFrames() {
@@ -2122,6 +2135,9 @@ test('Settings › Try face gestures shows each gesture without turning pages, a
     FT.tryFaceGestures(); await sleep(400);
     const box = document.querySelector('.sheet .face-try'); assert(box, 'the try sheet opens');
     eq(box.querySelector('.face-chip')?.dataset.status, 'watching', 'the camera label sits in the sheet and is watching');
+    eq(box.querySelectorAll('.face-meter').length, 2, 'wink mode shows a meter for each eye');
+    assert(parseFloat(box.querySelector('.face-meter i').style.width) > 50, 'and the meters move with the open eyes');
+    assert(box.querySelector('.face-preview-box'), 'with a place for the camera preview');
     frame = F.rightClosed; await sleep(250); frame = F.open; await sleep(200);
     eq(box.querySelector('.face-try-big').textContent, 'Forward →', 'a right wink shows Forward');
     frame = F.leftClosed; await sleep(250); frame = F.open; await sleep(200);

@@ -1,10 +1,11 @@
 // Face-gesture page turns (opt-in, Settings › Page Turning › Face gestures). The front camera's frames go to an
 // on-device face model (TensorFlow.js + MediaPipe Face Mesh, in app/vendor/tfjs and app/models/face, loaded only
-// when this is turned on). Frames are never drawn, stored or sent anywhere. The camera runs only while a score is
-// open, or Settings › Try face gestures is showing, and the app is in front; a chip shows when it is on.
+// when this is turned on). Frames are never stored or sent anywhere, and are shown only as the mirrored preview in
+// Settings › Try face gestures. The camera runs only while a score is open, or that panel is showing, and the app is
+// in front; a chip shows when it is on.
 import { state } from './db.js';
 import { h, toast, sheet, reduceMotion } from './util.js';
-import { features, createGestureDetector } from './facegesture.js';
+import { features, createGestureDetector, WINK, TURN } from './facegesture.js';
 
 const SCRIPTS = ['tf-core.min.js', 'tf-backend-webgl.min.js', 'tf-converter.min.js', 'face-detection.min.js', 'face-landmarks-detection.min.js'].map(f => 'vendor/tfjs/' + f);
 const FRAME_MS = 80; // about 12 checks a second
@@ -57,7 +58,7 @@ function explain(e) {
 }
 
 // Starts watching. onTurn('next' | 'prev') turns the page. Safe to call again while running.
-export async function startFaceTurns(onTurn, parent) {
+export async function startFaceTurns(onTurn, parent, opts = {}) {
   const mode = state.settings.faceTurns;
   if (run || !mode || mode === 'off') return;
   const chip = h('div', { class: 'face-chip', role: 'status', 'aria-live': 'polite' });
@@ -69,6 +70,7 @@ export async function startFaceTurns(onTurn, parent) {
     if (me.stopped) return;
     me.cam = await (hooks.camera ? hooks.camera() : realCamera());
     if (me.stopped) { me.cam.stop(); return; }
+    if (opts.preview && me.cam.video) { me.cam.video.classList.add('face-preview'); opts.preview.append(me.cam.video); }
     const det = createGestureDetector(mode, hooks.detectorOpts);
     setChip('calibrating');
     const tick = async () => {
@@ -79,6 +81,7 @@ export async function startFaceTurns(onTurn, parent) {
         if (me.stopped) return;
         const g = det.feed(features(kp), performance.now());
         if (det.status !== me.status) setChip(det.status);
+        opts.onFrame?.(det.readout, det.status);
         if (g) onTurn(g);
       }
       me.timer = setTimeout(tick, hooks.frameMs ?? FRAME_MS);
@@ -105,17 +108,34 @@ export function tryFaceGestures() {
   const counts = h('div', { class: 'small muted face-try-count' });
   const draw = () => { counts.textContent = `Forward ${n.next} · Back ${n.prev}`; };
   draw();
-  const box = h('div', { class: 'face-try' }, big, counts);
-  const how = mode === 'wink' ? 'A right wink shows Forward and a left wink shows Back.' : 'A head turn to the right shows Forward and to the left shows Back.';
+  // What the camera sees (mirrored, like a mirror) and what the model reads from it, frame by frame
+  const preview = h('div', { class: 'face-preview-box', 'aria-hidden': 'true' });
+  const meter = (label, mark) => { const fill = h('i'), row = h('div', { class: 'face-meter' }, h('span', {}, label), h('b', {}, fill, h('s', { style: { left: mark + '%' } }))); return { row, fill }; };
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  let meters, onFrame;
+  if (mode === 'wink') {
+    const R = meter('Right eye', WINK / 1.2 * 100), L = meter('Left eye', WINK / 1.2 * 100);
+    meters = [R.row, L.row];
+    onFrame = ro => { if (!ro) return; R.fill.style.width = clamp01(ro.right / 1.2) * 100 + '%'; L.fill.style.width = clamp01(ro.left / 1.2) * 100 + '%'; };
+  } else {
+    const T = meter('Head turn', 50); T.fill.classList.add('dot'); T.row.querySelector('b').append(h('s', { style: { left: 50 - TURN / 0.5 * 50 + '%' } }), h('s', { style: { left: 50 + TURN / 0.5 * 50 + '%' } }));
+    meters = [T.row];
+    // the musician's right is the preview's right (it is mirrored); turning right makes turn negative
+    onFrame = ro => { if (ro) T.fill.style.left = `calc(${clamp01(0.5 - ro.turn)} * (100% - 10px))`; };
+  }
+  const box = h('div', { class: 'face-try' }, preview, h('div', { class: 'face-meters' }, ...meters), big, counts);
+  const how = mode === 'wink'
+    ? 'Forward: right eye closed firmly for a moment while the left stays open. Back: the same with the left eye. Each bar shows one eye; a wink counts when its bar drops past the line and stays well below the other. Both eyes closing together is a blink and shows nothing.'
+    : 'Forward: head turned to the right and held for a moment. Back: turned to the left. The dot shows the turn; it counts past either outer line, and the head has to come back to the middle before the next one.';
   // Leaving the app (Home, app switcher, lock) closes the sheet and turns the camera off, as closing a score does
   const onHide = () => { if (document.hidden) sh.close(); };
-  const sh = sheet('Try Face Gestures', h('div', {}, h('p', { class: 'small muted' }, how + ' Pages don’t turn here. Ordinary blinks show nothing.'), box),
+  const sh = sheet('Try Face Gestures', h('div', {}, h('p', { class: 'small muted' }, how + ' The preview and label show when the face is in view, at about eye level. Pages don’t turn here.'), box),
     { onClose: () => { document.removeEventListener('visibilitychange', onHide); stopFaceTurns(); } });
   document.addEventListener('visibilitychange', onHide);
   startFaceTurns(g => {
     n[g]++; draw(); big.textContent = g === 'next' ? 'Forward →' : '← Back';
     if (!reduceMotion()) big.animate([{ transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
-  }, box);
+  }, box, { preview, onFrame });
 }
 export const faceTurnsRunning = () => !!run;
 export const faceTurnsStatus = () => run?.status || 'off';
