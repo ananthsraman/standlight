@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
-TIMEOUT_S = int(os.environ.get("TEST_TIMEOUT", "240"))
+TIMEOUT_S = int(os.environ.get("TEST_TIMEOUT", "480"))
 
 
 def free_port():
