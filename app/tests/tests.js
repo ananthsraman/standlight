@@ -2041,6 +2041,37 @@ test('An open score names the page title and the reader landmark; closing restor
   const v = document.querySelector('#viewer'); eq(v.getAttribute('role'), 'main'); eq(v.getAttribute('aria-label'), 'Sonata in G');
   await Vw.closeViewer(); eq(document.title, 'Standlight', 'title restored');
 });
+test('forScore backup (4SBV02, no PDFs): details go to matching scores; without matches it says what it holds', async () => {
+  const FS = await import('../js/forscore.js'); const enc = new TextEncoder();
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+    <key>Etude-4sb.pdf|title</key><string>Etude No. 1</string><key>Etude-4sb.pdf|bpm</key><integer>96</integer>
+    <key>Etude-4sb.pdf|added</key><date>2025-01-02T03:04:05Z</date>
+    <key>Etude-4sb.pdf|bookmarks</key><array><dict><key>Title</key><string>Coda</string><key>First Page</key><integer>2</integer><key>FilePath</key><string>Etude-4sb.pdf</string></dict></array>
+    <key>Etude-4sb.pdf|2|half</key><real>0.5</real>
+    <key>Elsewhere-4sb.pdf|title</key><string>Elsewhere</string>
+    <key>&amp;SET;Recital 4sb</key><array><dict><key>FilePath</key><string>Etude-4sb.pdf</string><key>Title</key><string>Etude No. 1</string></dict><dict><key>FilePath</key><string>Elsewhere-4sb.pdf</string><key>Title</key><string>Elsewhere</string></dict></array>
+    </dict></plist>`;
+  const pad = n => enc.encode(String(n).padEnd(16, ' '));
+  const rec = (name, payload) => { const nb = enc.encode(name); return [pad(nb.length), pad(payload.length), nb, payload]; };
+  const parts = [enc.encode('<--4SBV02-->'), ...rec('00000000-0000-0000-0000-000000000000', window.fflate.gzipSync(enc.encode(xml))), ...rec('Etude-4sb.pdf|1.png', window.fflate.gzipSync(window.fflate.gzipSync(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))))];
+  const file = new File([new Blob(parts)], 'automatic backup.4sb');
+  eq(FS.read4sbV2(new Uint8Array(await file.arrayBuffer())).map(r => r.name)[1], 'Etude-4sb.pdf|1.png', 'records read to the end');
+  const logs = []; const ui = { log: (m, c) => logs.push([m, c]), set() { } };
+  // 1. nothing matching yet: no setlists of placeholders, and the message says what the backup holds
+  const before = state.setlists.size;
+  await FS.importForScoreFile(file, '', ui);
+  const msg = logs.map(l => l[0]).join(' ');
+  assert(/lists 2 scores and 1 setlists, with pen markings on 1 pages, but holds no PDFs/.test(msg), msg);
+  assert(/None of those scores are in the library yet/.test(msg), 'says none are here yet');
+  eq(state.setlists.size, before, 'no empty setlists created');
+  // 2. after the PDF is imported: title, tempo, bookmark and setlist applied
+  const r = await I.addPdf(await makePdf(3, 'Etude'), { name: 'Etude-4sb.pdf', path: 'Tests', dedupe: false }); const sc = r.score;
+  logs.length = 0; await FS.importForScoreFile(file, '', ui);
+  eq(state.scores.get(sc.id).title, 'Etude No. 1'); eq(state.scores.get(sc.id).bpm, 96);
+  const bm = [...state.bookmarks.values()].find(b => b.scoreId === sc.id && b.title === 'Coda'); assert(bm && bm.start === 2, 'bookmark on page 2');
+  const sl = [...state.setlists.values()].find(x => x.title === 'Recital 4sb'); assert(sl && sl.items.length === 2, 'setlist with the score and a placeholder');
+  assert(/applied to 1 scores already in the library/.test(logs.map(l => l[0]).join(' ')), 'reports what it applied');
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: a wink counts when the open eye squints too, as it does on a real face; a blink still does not', async () => {
   const G = await import('../js/facegesture.js');

@@ -1049,10 +1049,9 @@ function renderImport(content, top, r) {
   const fs = h('div', { class: 'group' },
     h('div', { class: 'gi' }, h('div', {}, h('b', {}, 'Moving from forScore takes about two minutes.'),
       h('ol', { class: 'small', style: { paddingLeft: '18px', margin: '8px 0' } },
-        h('li', {}, 'In forScore open Tools (☰) › Backup, then tap “Archive” (creates a .4sb that contains every PDF plus your metadata). Save it to Files / iCloud / USB.'),
-        h('li', {}, 'Optionally, in the same Backup panel tap the scrolled-page icon › Export CSV to get all your titles, composers, genres, tags, ratings.'),
-        h('li', {}, 'Optionally share each setlist as a .4ss file.'),
-        h('li', {}, 'Come back here and import those files (pick several at once). Standlight unpacks the PDFs, applies metadata, rebuilds setlists, and puts everything under a “forScore” folder you can reorganize.')),
+        h('li', {}, 'The music: in forScore, select the scores, then Share › Save to Files. Import that folder here first.'),
+        h('li', {}, 'Titles, bookmarks and setlists: forScore’s Tools (☰) › Backup lists its backups; a long press on one saves it to Files as a .4sb. Import it after the PDFs; it holds no PDFs itself, so it fills in details for the scores already here.'),
+        h('li', {}, 'A single setlist can also be shared from forScore as a .4ss file.')),
       h('p', { class: 'small muted' }, 'Annotations drawn in forScore are stored in forScore’s private format. To keep them, in forScore select scores › Share › “Flatten annotations” (PDF), then import those PDFs. Standlight also reads the title/composer embedded in PDFs.'))),
     h('div', { class: 'gi' }, btn('Choose forScore files…', async () => { const files = await pickFiles({ accept: '.4sb,.4sc,.4ss,.csv,.tsv,.pdf,.zip' }); if (files.length) importItems(itemsFromFileList(files), 'forScore'); }, { class: 'primary', icon: 'zap' })));
   content.replaceChildren(
