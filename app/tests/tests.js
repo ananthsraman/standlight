@@ -659,9 +659,11 @@ test('Full backup contains PDFs, markings, setlists and bookmarks', async () => 
 });
 test('Restore (merge) brings back a permanently deleted score with its PDF', async () => {
   const victim = state.scores.get(S1.id); await L.purgeScore(victim); assert(!state.scores.has(S1.id));
+  const snaps0 = (await D.db.all('snapshots')).length;
   const B = await import('../js/backup.js'); const p = B.restoreBackup(window.__backup); await sleep(300);
   [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)).click(); await p; await sleep(300);
-  assert(state.scores.has(S1.id), 'score back'); assert(await D.getFileBlob(state.scores.get(S1.id).fileId), 'PDF back'); closeSheets();
+  assert(state.scores.has(S1.id), 'score back');
+  const snaps = await D.db.all('snapshots'); assert(snaps.length > snaps0 && snaps.some(s => s.label === 'Before merging test.standlight'), 'a restore point was saved before merging'); assert(await D.getFileBlob(state.scores.get(S1.id).fileId), 'PDF back'); closeSheets();
   S1 = state.scores.get(S1.id);
 });
 test('MusicXML scores survive backup and restore: source file, transposed copy, links, and transposing again', async () => {
