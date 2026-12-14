@@ -2090,7 +2090,7 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
 });
 test('Reader: a finger tap in the middle that drifts a little still shows the controls, at once; a turn tap first does not make it a double tap', async () => {
   const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 3);
-  await Vw.openScore(sc.id); await sleep(300);
+  await Vw.openScore(sc.id); await until(() => Vw.V.chrome === true, 2000); await sleep(150);
   const st = Vw.V.stage, W = innerWidth, H = innerHeight;
   const tap = async (x, y, drift = 0) => {
     const o = { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true };
@@ -2099,11 +2099,12 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
     st.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x + drift, clientY: y + drift / 2 }));
   };
   // just after opening the controls show; a tap hides them, and the automatic tuck-away later must not undo a tap
-  await tap(W / 2, H / 2); await sleep(400); eq(Vw.V.chrome, false, 'controls hidden');
+  // hiding waits 260 ms for a possible second tap; on a busy machine that timer can run late, so wait for the state
+  await tap(W / 2, H / 2); await until(() => Vw.V.chrome === false, 2000); eq(Vw.V.chrome, false, 'controls hidden'); await sleep(200); // past the 300 ms double-tap window
   await tap(W / 2, H / 2, 12); eq(Vw.V.chrome, true, 'a tap with 12 pt of drift shows them, without waiting');
   await sleep(1500); eq(Vw.V.chrome, true, 'still showing after the time the controls tuck away on their own');
   await sleep(100);
-  await tap(W / 2, H / 2); await sleep(400); eq(Vw.V.chrome, false, 'a second tap later hides them');
+  await tap(W / 2, H / 2); await until(() => Vw.V.chrome === false, 2000); eq(Vw.V.chrome, false, 'a second tap later hides them'); await sleep(200);
   const p0 = Vw.V.page; await tap(W * 0.9, H / 2); await sleep(120); await tap(W / 2, H / 2);
   assert(Vw.V.page !== p0, 'the side tap turned the page');
   eq(Vw.V.chrome, true, 'and the middle tap right after it showed the controls instead of opening Display Options');
