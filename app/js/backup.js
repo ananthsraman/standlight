@@ -189,7 +189,7 @@ export async function restoreBackup(file) {
       h('p', {}, `Restore from “${file.name}” (${fmtBytes(file.size)})?`),
       h('div', { class: 'group' },
         h('div', { class: 'gi click', onclick: () => { res('sync'); sh.close(); } }, icon('sync'), h('div', { class: 'grow' }, h('b', {}, 'Sync (for a backup from your other device)'), h('div', { class: 'small muted' }, 'Combine both libraries item by item — the newest edit of every score, marking, bookmark and setlist wins, and deletions carry over. A restore point is saved first.'))),
-        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Add everything from the backup; keep what you have. Items in both are updated to the backup version. A restore point is saved first.'))),
+        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Everything in the backup is added and what is here stays; items in both take the backup version. A restore point is saved first.'))),
         h('div', { class: 'gi click', onclick: () => { res('replace'); sh.close(); } }, icon('rotate'), h('div', { class: 'grow' }, h('b', { style: { color: 'var(--danger)' } }, 'Replace'), h('div', { class: 'small muted' }, 'Erases this library, then restores the backup exactly.'))))), { size: 'small', onClose: () => res(null) });
   });
   if (!mode) return;
