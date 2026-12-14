@@ -117,6 +117,8 @@ function buildDOM() {
   document.addEventListener('visibilitychange', onVis);
   history.pushState({ viewer: true }, '');
   faceTurns(true);
+  // The pen tools load in the background once the reader is open, so the first Pencil stroke opens them without a fetch
+  if (state.settings.pencilAnnotates !== false) setTimeout(() => { if (V.open) import('./annotate.js').catch(() => { }); }, 1500);
 }
 const onResize = debounce(() => { if (V.open) show(); }, 120);
 window.addEventListener('popstate', () => { if (V.open && !$('.sheet-wrap')) closeViewer(); });
