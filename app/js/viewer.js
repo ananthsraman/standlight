@@ -49,7 +49,8 @@ export async function openScore(id, ctx = {}) {
   wakeLock(true);
   await show(true);
   updateChrome();
-  setTimeout(() => { if (V.open && !V.annotating && !V.chromePinned) setChrome(false); }, 1600);
+  // The controls tuck away shortly after opening, unless a tap has already shown or hidden them
+  clearTimeout(V._autoHideT); V._autoHideT = setTimeout(() => { if (V.open && !V.annotating && !V.chromePinned) setChrome(false); }, 1600);
   // Per-score metronome tempo
   window.fsCurrentScore = score;
   window.dispatchEvent(new CustomEvent('fs:scoreopen', { detail: { score } }));
@@ -529,7 +530,9 @@ function flashEdge(dir) {
 function setupGestures() {
   const st = V.stage;
   const pts = new Map();
-  let start = null, pinch = null, lastTap = 0, moved = false;
+  let start = null, pinch = null, lastTap = 0, lastCenter = 0, moved = false;
+  // A fingertip on glass drifts several points during a tap; only a pen or mouse is that still
+  const slop = e => e.pointerType === 'touch' ? 18 : 8;
   st.addEventListener('pointerdown', e => {
     if (V.annotating) return;
     if (e.pointerType === 'pen' && state.settings.pencilAnnotates !== false && !stageLocked()) { import('./annotate.js').then(a => a.penStart(e)); return; }
@@ -555,7 +558,7 @@ function setupGestures() {
     }
     if (!start) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    if (Math.hypot(dx, dy) > 8) { moved = true; clearTimeout(V._lpT); }
+    if (Math.hypot(dx, dy) > slop(e)) { moved = true; clearTimeout(V._lpT); }
     if (V.zoom > 1.01 && pts.size === 1) { V.panX = start.px + dx; V.panY = start.py + dy; applyZoom(); return; }
     const sp = V.specs?.[0];
     if (sp && sp.tall && V.mode !== 'scroll' && Math.abs(dy) > Math.abs(dx)) {
@@ -581,10 +584,14 @@ function setupGestures() {
       const now = Date.now();
       const zone = zoneOf(e.clientX, e.clientY);
       if (zone === 'center' && stageLocked()) { stageHint(); return; }
-      if (zone === 'center' && now - lastTap < 300) { lastTap = 0; clearTimeout(V._tapT); displayOptions(); return; }
+      // Two quick taps in the middle open Display Options; a page-turn tap just before doesn't count as the first
+      if (zone === 'center' && now - lastCenter < 300) { lastCenter = 0; clearTimeout(V._tapT); displayOptions(); return; }
       lastTap = now;
-      if (zone === 'center') { V._tapT = setTimeout(() => toggleChrome(), 260); }
-      else tapAction(e.clientX, e.clientY);
+      if (zone === 'center') {
+        lastCenter = now; clearTimeout(V._autoHideT);
+        // Hidden controls come back at once; hiding them waits to see whether a second tap follows
+        if (!V.chrome) { clearTimeout(V._tapT); setChrome(true); } else V._tapT = setTimeout(() => toggleChrome(), 260);
+      } else { lastCenter = 0; tapAction(e.clientX, e.clientY); }
     }
   };
   st.addEventListener('pointerup', end);
