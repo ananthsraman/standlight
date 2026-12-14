@@ -4,7 +4,9 @@ const log = document.getElementById('log');
 const results = []; window.__results = results;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // wait until cond() is true or ms pass (for state that a slow runner reaches later than a fixed sleep allows)
-const until = async (cond, ms = 2000) => { const end = performance.now() + ms; while (!cond() && performance.now() < end) await sleep(25); return cond(); };
+// If the page stalls past the deadline (a busy CI runner), timers that came due during the stall run before
+// the wait's own next check; one more short wait lets them run before the result is read.
+const until = async (cond, ms = 2000) => { const end = performance.now() + ms; while (!cond() && performance.now() < end) await sleep(25); if (!cond()) await sleep(30); return cond(); };
 const errors = []; window.addEventListener('error', e => errors.push(e.message)); window.addEventListener('unhandledrejection', e => errors.push(String(e.reason?.message || e.reason)));
 function assert(c, msg) { if (!c) throw new Error(msg || 'assertion failed'); }
 function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg || 'expected equal'}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); }
