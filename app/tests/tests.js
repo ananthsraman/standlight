@@ -2212,6 +2212,22 @@ test('Security: a zip that would unpack past the size or file-count limits is re
     eq(r.failed, 1, 'an import of it counts as failed'); eq(r.scores.length, 0, 'and adds nothing');
   } finally { Object.assign(L, saved); }
 });
+test('Accessibility: progress sheets expose a progress bar and announce the finish message', async () => {
+  const ui = I.progressUI('Importing');
+  const bar = [...document.querySelectorAll('.sheet [role=progressbar]')].pop();
+  assert(bar, 'progressbar present');
+  eq(bar.getAttribute('aria-label'), 'Importing');
+  ui.set(1, 4, 'PDF 1 of 4');
+  eq(bar.getAttribute('aria-valuenow'), '25');
+  eq(bar.getAttribute('aria-valuetext'), 'PDF 1 of 4');
+  const live = bar.parentNode.querySelector('[role=status]');
+  assert(live && live.textContent === '', 'live region empty while working');
+  ui.done('Imported 4 scores');
+  eq(bar.getAttribute('aria-valuenow'), '100');
+  eq(live.textContent, 'Imported 4 scores');
+  ui.close();
+});
+
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');
