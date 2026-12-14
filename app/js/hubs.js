@@ -34,6 +34,7 @@ export async function renderHubs(content, top) {
 
 // Names that are object internals in JavaScript; a hub item or setlist entry with one of these is ignored
 const RESERVED = /^(__proto__|constructor|prototype)$/;
+const HUB_JSON_MAX = 5e6, HUB_ITEMS_MAX = 5000;
 function hubFolder(hb) { return joinPath(HUB_ROOT, hb.folderName || hb.name); }
 
 export async function renderHub(content, top, r) {
@@ -91,14 +92,18 @@ async function remoteListing(hb, interactive = false) {
   }
   const res = await fetch(hb.url, { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
-  const m = await res.json();
+  // hub.json is someone else's: a listing over 5 MB is not read, and at most 5000 items are taken
+  const text = await res.text();
+  if (text.length > HUB_JSON_MAX) throw new Error(`The hub's list file is ${Math.round(text.length / 1e6)} MB; Standlight reads hub lists up to 5 MB.`);
+  let m; try { m = JSON.parse(text); } catch { throw new Error('The hub\u2019s list file isn\u2019t valid JSON.'); }
+  if (!m || typeof m !== 'object') throw new Error('The hub\u2019s list file isn\u2019t valid JSON.');
   hb.name = (typeof m.name === 'string' && m.name.trim().slice(0, 80)) || hb.name;
   const base = new URL(hb.url, location.href);
   return {
     notes: typeof m.notes === 'string' ? m.notes.slice(0, 2000) : '',
     setlists: Array.isArray(m.setlists) ? m.setlists.filter(x => x && typeof x === 'object' && typeof x.title === 'string' && x.title.trim()).slice(0, 200)
       .map(x => ({ title: x.title.slice(0, 200), items: (Array.isArray(x.items) ? x.items : []).filter(r => typeof r === 'string' && !RESERVED.test(r)).slice(0, 2000) })) : [],
-    items: (Array.isArray(m.items) ? m.items : []).filter(it => it && typeof it.file === 'string' && it.file.length < 500 && !RESERVED.test(it.file)).map(it => ({ key: it.file, path: cleanPath(it.path ?? it.file.split('/').slice(0, -1).join('/')), title: it.title, file: it.file, version: it.version || it.sha || it.updated || '', meta: it, fetch: async () => { const r = await fetch(new URL(it.url || encodeURI(it.file), base), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + it.file); return r.arrayBuffer(); } })),
+    items: (Array.isArray(m.items) ? m.items.slice(0, HUB_ITEMS_MAX) : []).filter(it => it && typeof it.file === 'string' && it.file.length < 500 && !RESERVED.test(it.file)).map(it => ({ key: it.file, path: cleanPath(it.path ?? it.file.split('/').slice(0, -1).join('/')), title: it.title, file: it.file, version: it.version || it.sha || it.updated || '', meta: it, fetch: async () => { const r = await fetch(new URL(it.url || encodeURI(it.file), base), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + it.file); return r.arrayBuffer(); } })),
   };
 }
 
