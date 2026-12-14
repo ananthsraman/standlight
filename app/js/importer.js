@@ -200,8 +200,28 @@ export async function textToPdf(text, title = '') {
 }
 
 // ---------- Zip ----------
+// A zip is checked against the sizes its own directory lists before anything is unpacked, so one that
+// would unpack to far more than an iPad can hold is refused instead of running it out of memory
+export const ZIP_LIMITS = { total: 2e9, file: 1e9, count: 20000 };
 export function unzip(bytes) {
-  return new Promise((res, rej) => window.fflate.unzip(bytes, { filter: f => !/(^|\/)(__MACOSX|\.DS_Store|\._)/.test(f.name) }, (err, out) => err ? rej(err) : res(out)));
+  let total = 0, count = 0, big = null;
+  const filter = f => {
+    if (/(^|\/)(__MACOSX|\.DS_Store|\._)/.test(f.name)) return false;
+    count++; total += f.originalSize || 0;
+    if ((f.originalSize || 0) > ZIP_LIMITS.file) { big = big || f.name; return false; }
+    return true;
+  };
+  return new Promise((res, rej) => {
+    // First pass: read the directory only (every entry filtered out), then unpack if it is within limits
+    window.fflate.unzip(bytes, { filter: f => { filter(f); return false; } }, err => {
+      if (err) return rej(err);
+      const gb = n => (n / 1e9).toFixed(1) + ' GB';
+      if (count > ZIP_LIMITS.count) return rej(new Error(`it lists ${count} files; zips of up to ${ZIP_LIMITS.count} files are read`));
+      if (total > ZIP_LIMITS.total) return rej(new Error(`it unpacks to ${gb(total)}; zips that unpack to up to ${gb(ZIP_LIMITS.total)} are read`));
+      big = null;
+      window.fflate.unzip(bytes, { filter }, (err2, out) => err2 ? rej(err2) : res(big ? Object.defineProperty(out, '__skipped', { value: big }) : out));
+    });
+  });
 }
 
 // ---------- Entry point: a list of {file, rel} where rel is folder path relative to import root ----------
@@ -217,6 +237,7 @@ export async function importItems(items, destFolder = '', opts = {}) {
     if (e === 'zip') {
       try {
         const files = await unzip(new Uint8Array(await it.file.arrayBuffer()));
+        if (files.__skipped) ui && ui.log(`${it.file.name}: left out ${files.__skipped} (over ${ZIP_LIMITS.file / 1e9} GB unpacked)`, 'err');
         const zipName = titleFromFilename(it.file.name);
         const names = Object.keys(files).filter(n => !n.endsWith('/'));
         const singleRoot = names.length && names.every(n => n.split('/')[0] === names[0].split('/')[0] && n.includes('/'));
