@@ -503,6 +503,17 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
   eq(rec2.items.length, before2 + 1, 'a quick Pencil stroke is drawn');
   assert(rec2.items[rec2.items.length - 1].p.length / 3 >= 3, 'its moves are kept, points=' + rec2.items[rec2.items.length - 1].p.length / 3);
   await Vw.toggleAnnotate(); await sleep(300);
+  // A dot, then a stroke straight away while the tools are still opening: both are drawn
+  const before3 = rec2.items.length;
+  pe('pointerdown', cx, cy + 120, Vw.V.stage); pe('pointerup', cx, cy + 120, Vw.V.stage);
+  pe('pointerdown', cx - 30, cy + 150, Vw.V.stage);
+  for (let i = 1; i <= 4; i++) pe('pointermove', cx - 30 + i * 15, cy + 150, Vw.V.stage);
+  pe('pointerup', cx + 30, cy + 150, Vw.V.stage);
+  await until(() => Vw.V.annotating && document.querySelector('.anno-input'), 2000); await sleep(600);
+  const rec3 = await D.getAnnotations(S1.id, S1.pages[0].uid);
+  eq(rec3.items.length, before3 + 2, 'the dot and the stroke after it are both drawn: ' + rec3.items.slice(-3).map(it => `${it.p.length / 3}pts y=${it.p[1].toFixed(3)}`).join(', '));
+  assert(rec3.items[rec3.items.length - 1].p.length / 3 >= 3, 'the second stroke keeps its moves');
+  await Vw.toggleAnnotate(); await sleep(300);
   // Stage Lock: a Pencil touch doesn't open the tools
   await D.setSetting('stageLock', true);
   pe('pointerdown', cx, cy, Vw.V.stage); pe('pointerup', cx, cy, Vw.V.stage); await sleep(500);
