@@ -28,11 +28,45 @@ async function realEngine() {
       detectorModelUrl: 'models/face/face_detection_short/model.json', landmarkModelUrl: 'models/face/face_mesh/model.json' });
   })().catch(e => { detectorPromise = null; throw e; });
   const det = await detectorPromise;
-  return { async estimate(video) { const f = await det.estimateFaces(video); return f[0]?.keypoints || null; } };
+  // At a music stand the face is small in a wide front-camera frame, and the face detector works on a 128-pt copy of
+  // whatever it is given. So the model gets a square around the face seen last (or, while none is, the middle of the
+  // frame every other check), scaled to 256 pt; points are mapped back to the full frame.
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  let box = null, miss = 0;
+  const eng = {
+    faceSize: null,
+    async estimate(video) {
+      const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return null;
+      const r = cropRect(box, W, H, miss);
+      let kp = null;
+      if (r) {
+        const S = 256; cv.width = cv.height = S;
+        cx.drawImage(video, r.x, r.y, r.s, r.s, 0, 0, S, S);
+        const f = await det.estimateFaces(cv, { staticImageMode: true });
+        kp = f[0]?.keypoints?.map(p => ({ x: r.x + p.x * r.s / S, y: r.y + p.y * r.s / S })) || null;
+      } else { const f = await det.estimateFaces(video); kp = f[0]?.keypoints || null; }
+      if (kp) {
+        let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9; for (const p of kp) { x1 = Math.min(x1, p.x); x2 = Math.max(x2, p.x); y1 = Math.min(y1, p.y); y2 = Math.max(y2, p.y); }
+        box = { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, w: Math.max(x2 - x1, y2 - y1) }; miss = 0; eng.faceSize = box.w / W;
+      } else { box = null; miss++; eng.faceSize = null; }
+      return kp;
+    },
+  };
+  return eng;
+}
+// The square handed to the face model: around the last face (2.4× its size), else every other frame the middle 60%
+// of the frame, else null (the whole frame). Kept inside the frame.
+export function cropRect(box, W, H, miss = 0) {
+  let s, cx, cy;
+  if (box) { s = Math.max(160, box.w * 2.4); cx = box.cx; cy = box.cy; }
+  else if (miss % 2) { s = Math.min(W, H) * 0.6; cx = W / 2; cy = H / 2; }
+  else return null;
+  s = Math.min(s, W, H);
+  return { x: Math.max(0, Math.min(W - s, cx - s / 2)), y: Math.max(0, Math.min(H - s, cy - s / 2)), s };
 }
 async function realCamera() {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('nocam'), { name: 'NotSupportedError' });
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
   // iPadOS only delivers frames to a video element that is in the page; it is 1px and invisible
   const video = h('video', { class: 'face-video', playsinline: '', muted: '', autoplay: '' });
   video.muted = true; video.srcObject = stream; document.body.append(video);
@@ -44,10 +78,12 @@ async function realCamera() {
 }
 
 const LABEL = { loading: 'Camera: loading face model', calibrating: 'Camera: looking for your face', watching: 'Camera: watching for gestures', noface: 'Camera: no face in view' };
-function setChip(status) {
+// A face narrower than this share of the frame is far from the camera (60–90 cm at a stand is about 0.12–0.18)
+const SMALL = 0.1;
+function setChip(status, small = run?.small) {
   if (!run) return;
-  run.status = status;
-  run.chip.textContent = LABEL[status] || status;
+  run.status = status; run.small = small;
+  run.chip.textContent = (LABEL[status] || status) + (small && status !== 'loading' ? ' · face small in the frame (far from the camera)' : '');
   run.chip.dataset.status = status;
 }
 function explain(e) {
@@ -63,7 +99,7 @@ export async function startFaceTurns(onTurn, parent, opts = {}) {
   if (run || !mode || mode === 'off') return;
   const chip = h('div', { class: 'face-chip', role: 'status', 'aria-live': 'polite' });
   (parent || document.body).append(chip);
-  const me = run = { chip, stopped: false, cam: null, timer: 0, status: '' };
+  const me = run = { chip, stopped: false, cam: null, timer: 0, status: '', small: false };
   setChip('loading');
   try {
     const engine = await (hooks.engine ? hooks.engine() : realEngine());
@@ -80,7 +116,8 @@ export async function startFaceTurns(onTurn, parent, opts = {}) {
         try { kp = await engine.estimate(me.cam.video); } catch { }
         if (me.stopped) return;
         const g = det.feed(features(kp), performance.now());
-        if (det.status !== me.status) setChip(det.status);
+        const small = engine.faceSize != null && engine.faceSize < SMALL;
+        if (det.status !== me.status || small !== !!me.small) setChip(det.status, small);
         opts.onFrame?.(det.readout, det.status);
         if (g) onTurn(g);
       }

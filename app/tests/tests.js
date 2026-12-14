@@ -2221,8 +2221,8 @@ test('Settings › Try face gestures shows each gesture without turning pages, a
   FT.tryFaceGestures(); await sleep(100);
   assert([...document.querySelectorAll('.toast')].some(t => /set to Off/.test(t.textContent)), 'with gestures off, it says so');
   assert(!document.querySelector('.sheet .face-try'), 'and opens nothing');
-  let frame = F.open, stopped = 0;
-  FT.__setFaceHooks({ engine: async () => ({ estimate: async () => frame }), camera: async () => ({ video: null, stop: () => stopped++ }), frameMs: 20, detectorOpts: { calibrationFrames: 5, holdMs: 60, cooldownMs: 100 } });
+  let frame = F.open, stopped = 0, size = 0.2;
+  FT.__setFaceHooks({ engine: async () => ({ estimate: async () => frame, get faceSize() { return size; } }), camera: async () => ({ video: null, stop: () => stopped++ }), frameMs: 20, detectorOpts: { calibrationFrames: 5, holdMs: 60, cooldownMs: 100 } });
   await D.setSetting('faceTurns', 'wink');
   try {
     FT.tryFaceGestures(); await sleep(400);
@@ -2231,6 +2231,13 @@ test('Settings › Try face gestures shows each gesture without turning pages, a
     eq(box.querySelectorAll('.face-meter').length, 2, 'wink mode shows a meter for each eye');
     assert(parseFloat(box.querySelector('.face-meter i').style.width) > 50, 'and the meters move with the open eyes');
     assert(box.querySelector('.face-preview-box'), 'with a place for the camera preview');
+    assert(!/small/.test(box.querySelector('.face-chip').textContent), 'a face a fifth of the frame wide is not called small');
+    size = 0.06; await sleep(100); assert(/face small in the frame \(far from the camera\)/.test(box.querySelector('.face-chip').textContent), 'a small face is said to be small');
+    eq(box.querySelector('.face-chip').dataset.status, 'watching', 'while still watching');
+    size = 0.2; await sleep(100); assert(!/small/.test(box.querySelector('.face-chip').textContent), 'and not once it is bigger again');
+    const C = FT.cropRect; eq(C(null, 640, 480, 0), null, 'no face yet: the whole frame');
+    eq(C(null, 640, 480, 1), { x: 176, y: 96, s: 288 }, 'or every other check the middle of it');
+    eq(C({ cx: 600, cy: 40, w: 100 }, 640, 480), { x: 400, y: 0, s: 240 }, 'around the last face, 2.4× its size, kept inside the frame');
     frame = F.rightClosed; await sleep(250); frame = F.open; await sleep(200);
     eq(box.querySelector('.face-try-big').textContent, 'Forward →', 'a right wink shows Forward');
     frame = F.leftClosed; await sleep(250); frame = F.open; await sleep(200);
