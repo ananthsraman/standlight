@@ -2088,6 +2088,34 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
   eq(FS.normName('Étude No. 1 copy.pdf'), 'etude no 1', 'names compare without accents, case, punctuation or copy suffixes');
   await D.setSetting('forScorePending', null);
 });
+test('forScore archive (4SBV03): PDFs under {%DOCUMENTS_DIR%}/ are added with their details, read without loading the whole file', async () => {
+  const FS = await import('../js/forscore.js'), enc = new TextEncoder();
+  const pad = n => enc.encode(String(n).padEnd(16, ' '));
+  const rec = (name, data) => { const nb = enc.encode(name); return [pad(nb.length), pad(data.length), nb, data]; };
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Arch-V3.Pdf|title</key><string>Archived Three</string><key>Arch-V3.Pdf|bookmarks</key><array><dict><key>Title</key><string>Coda</string><key>First Page</key><integer>2</integer></dict></array><key>&amp;SET;V3 Set</key><array><dict><key>FilePath</key><string>Arch-V3.Pdf</string><key>Title</key><string>Archived Three</string></dict></array></dict></plist>`;
+  const png = await new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 4; c.toBlob(b => b.arrayBuffer().then(a => r(new Uint8Array(a))), 'image/png'); });
+  const blob = new Blob([enc.encode('<--4SBV03-->'), ...rec('Archive 2000-01-01 00-00-00.4sb', window.fflate.gzipSync(enc.encode(xml))),
+    ...rec('{%DOCUMENTS_DIR%}/Arch-V3.Pdf', window.fflate.gzipSync(new Uint8Array(await makePdf(2, 'Arch V3')))),
+    ...rec('{%DOCUMENTS_DIR%}/Same-Content.pdf', window.fflate.gzipSync(new Uint8Array(await makePdf(2, 'Arch V3')))),
+    ...rec('{%DOCUMENTS_DIR%}/Arch-V3.Pdf|1.png', window.fflate.gzipSync(window.fflate.gzipSync(png)))]);
+  const file = new File([blob], 'Archive 2000-01-01 00-00-00.4sb');
+  file.arrayBuffer = () => { throw new Error('read whole'); }; // only slices of it may be read
+  eq((await FS.list4sb(file)).map(r => r.name), ['Archive 2000-01-01 00-00-00.4sb', 'Arch-V3.Pdf', 'Same-Content.pdf', 'Arch-V3.Pdf|1.png'], 'records listed to the end, without the folder prefix');
+  const res = await I.importItems([{ file, rel: '' }], 'Tests', { silent: true, dedupe: false });
+  eq(res.scores.length, 2, 'both archived PDFs were added, though their contents are the same');
+  const sc = state.scores.get(res.scores.find(x => x.filename === 'Arch-V3.Pdf').id);
+  eq(sc.title, 'Archived Three', 'with its forScore title');
+  assert([...state.bookmarks.values()].some(b => b.scoreId === sc.id && b.title === 'Coda'), 'and its bookmark');
+  assert((sc.markingFiles || []).length === 1, 'and its pen layer');
+  assert(/2 PDFs added from the archive/.test((res.forScore || []).join(' ')), String(res.forScore));
+  const again = await I.importItems([{ file, rel: '' }], 'Tests', { silent: true });
+  eq(again.scores.length, 0, 'importing the same archive again adds nothing');
+  assert(/2 PDFs from it already in Standlight/.test((again.forScore || []).join(' ')), String(again.forScore));
+  eq((state.scores.get(sc.id).markingFiles || []).length, 1, 'and lays no second copy of the pen layer');
+  eq([...state.setlists.values()].filter(x => !x.deletedAt && x.title === 'V3 Set').length, 1, 'nor a second copy of its setlist');
+  eq(Object.keys(await D.db.all('files').then(fs => Object.fromEntries(fs.filter(f => /p1 markings\.png$/.test(f.name || '') && /Arch-V3/i.test(f.name)).map(f => [f.id, 1])))).length, 1, 'nor keeps its file');
+  await D.setSetting('forScorePending', null);
+});
 test('Reader: a finger tap in the middle that drifts a little still shows the controls, at once; a turn tap first does not make it a double tap', async () => {
   const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 3);
   await Vw.openScore(sc.id); await until(() => Vw.V.chrome === true, 2000); await sleep(150);
