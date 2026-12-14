@@ -2086,6 +2086,28 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
   eq(FS.normName('Étude No. 1 copy.pdf'), 'etude no 1', 'names compare without accents, case, punctuation or copy suffixes');
   await D.setSetting('forScorePending', null);
 });
+test('Reader: a finger tap in the middle that drifts a little still shows the controls, at once; a turn tap first does not make it a double tap', async () => {
+  const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 3);
+  await Vw.openScore(sc.id); await sleep(300);
+  const st = Vw.V.stage, W = innerWidth, H = innerHeight;
+  const tap = async (x, y, drift = 0) => {
+    const o = { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true };
+    st.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: x, clientY: y }));
+    st.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: x + drift, clientY: y + drift / 2 }));
+    st.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x + drift, clientY: y + drift / 2 }));
+  };
+  // just after opening the controls show; a tap hides them, and the automatic tuck-away later must not undo a tap
+  await tap(W / 2, H / 2); await sleep(400); eq(Vw.V.chrome, false, 'controls hidden');
+  await tap(W / 2, H / 2, 12); eq(Vw.V.chrome, true, 'a tap with 12 pt of drift shows them, without waiting');
+  await sleep(1500); eq(Vw.V.chrome, true, 'still showing after the time the controls tuck away on their own');
+  await sleep(100);
+  await tap(W / 2, H / 2); await sleep(400); eq(Vw.V.chrome, false, 'a second tap later hides them');
+  const p0 = Vw.V.page; await tap(W * 0.9, H / 2); await sleep(120); await tap(W / 2, H / 2);
+  assert(Vw.V.page !== p0, 'the side tap turned the page');
+  eq(Vw.V.chrome, true, 'and the middle tap right after it showed the controls instead of opening Display Options');
+  assert(!document.querySelector('.sheet-wrap'), 'no Display Options sheet');
+  Vw.closeViewer(); await sleep(200);
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');
