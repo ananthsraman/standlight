@@ -491,6 +491,16 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
   assert(Math.max(...it.p.filter((_, i) => i % 3 === 0)) - it.p[0] > 0.05, 'the stroke follows the Pencil across the page');
   const ys = it.p.filter((_, i) => i % 3 === 1); assert(Math.max(...ys) - Math.min(...ys) < 0.01, 'a straight Pencil line stays straight while the toolbar opens: ' + ys.map(v => v.toFixed(3)).join(','));
   await Vw.toggleAnnotate(); await sleep(300);
+  // A quick stroke that ends before the pen tools' code runs (all events in one go) is still drawn
+  const before2 = rec.items.length;
+  pe('pointerdown', cx - 30, cy + 60, Vw.V.stage);
+  for (let i = 1; i <= 4; i++) pe('pointermove', cx - 30 + i * 15, cy + 60, Vw.V.stage);
+  pe('pointerup', cx + 30, cy + 60, Vw.V.stage);
+  await until(() => Vw.V.annotating, 2000); await sleep(600);
+  const rec2 = await D.getAnnotations(S1.id, S1.pages[0].uid);
+  eq(rec2.items.length, before2 + 1, 'a quick Pencil stroke is drawn');
+  assert(rec2.items[rec2.items.length - 1].p.length / 3 >= 3, 'its moves are kept, points=' + rec2.items[rec2.items.length - 1].p.length / 3);
+  await Vw.toggleAnnotate(); await sleep(300);
   // Stage Lock: a Pencil touch doesn't open the tools
   await D.setSetting('stageLock', true);
   pe('pointerdown', cx, cy, Vw.V.stage); pe('pointerup', cx, cy, Vw.V.stage); await sleep(500);

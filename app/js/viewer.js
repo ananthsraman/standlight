@@ -527,6 +527,20 @@ function flashEdge(dir) {
 }
 
 // ---------- Gestures ----------
+// A Pencil touch that starts annotating: its moves and its lift are recorded from the touch-down on,
+// before the pen tools' code has loaded. A quick stroke can end before that code runs; the stroke was lost then.
+export function penRecorder(e) {
+  const pid = e.pointerId;
+  const pt = x => ({ pointerId: x.pointerId, pointerType: x.pointerType, clientX: x.clientX, clientY: x.clientY, pressure: x.pressure, target: x.target });
+  // A stored event's coalesced points aren't usable once the browser has delivered it, so copy them now
+  const copy = ev => { const co = ev.getCoalescedEvents ? ev.getCoalescedEvents().map(pt) : []; return { ...pt(ev), getCoalescedEvents: () => co }; };
+  const r = { early: [], up: null, live: null };
+  const onMv = ev => { if (ev.pointerId !== pid) return; if (r.live) r.live.move(ev); else r.early.push(copy(ev)); };
+  const onEnd = ev => { if (ev.pointerId !== pid) return; if (r.live) { r.done(); r.live.end(ev); } else r.up = copy(ev); };
+  r.done = () => { removeEventListener('pointermove', onMv, true); removeEventListener('pointerup', onEnd, true); removeEventListener('pointercancel', onEnd, true); };
+  addEventListener('pointermove', onMv, true); addEventListener('pointerup', onEnd, true); addEventListener('pointercancel', onEnd, true);
+  return r;
+}
 function setupGestures() {
   const st = V.stage;
   const pts = new Map();
@@ -535,7 +549,7 @@ function setupGestures() {
   const slop = e => e.pointerType === 'touch' ? 18 : 8;
   st.addEventListener('pointerdown', e => {
     if (V.annotating) return;
-    if (e.pointerType === 'pen' && state.settings.pencilAnnotates !== false && !stageLocked()) { import('./annotate.js').then(a => a.penStart(e)); return; }
+    if (e.pointerType === 'pen' && state.settings.pencilAnnotates !== false && !stageLocked()) { const rec = penRecorder(e); import('./annotate.js').then(a => a.penStart(e, rec), err => { rec.done(); throw err; }); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now(), sy: V.scrollY, px: V.panX, py: V.panY }; moved = false; clearTimeout(V._lpT); if (stageLocked()) V._lpT = setTimeout(() => { if (!moved && start) { start = null; unlockStage(); } }, 700); }
     if (pts.size === 2 && !stageLocked()) {
