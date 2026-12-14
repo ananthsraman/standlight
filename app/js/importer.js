@@ -234,6 +234,9 @@ export async function importItems(items, destFolder = '', opts = {}) {
       const k = w.rel; if (!imageGroups.has(k)) imageGroups.set(k, []); imageGroups.get(k).push(w);
     } else rest.push(w);
   }
+  // forScore backups and setlists after the PDFs they describe, so one pick of everything works in any order
+  const fsLast = w => ['4sb', '4ss'].includes(ext(w.file.name)) ? 1 : 0;
+  rest.sort((x, y) => fsLast(x) - fsLast(y));
   const total = rest.length + imageGroups.size;
   let i = 0;
   const csvs = [];
@@ -272,7 +275,7 @@ export async function importItems(items, destFolder = '', opts = {}) {
       } else if (['4sc', '4sb', '4ss'].includes(e)) {
         const { importForScoreFile } = await import('./forscore.js');
         const r = await importForScoreFile(w.file, path, ui);
-        res.added += r.added; res.scores.push(...r.scores);
+        res.added += r.added; res.scores.push(...r.scores); if (r.summary) (res.forScore ||= []).push(r.summary);
       } else if (e === 'standlight' || e === 'freescore') { // .freescore: backups from before the rename
         const { restoreBackup } = await import('./backup.js');
         ui && ui.close();
@@ -303,7 +306,14 @@ export async function importItems(items, destFolder = '', opts = {}) {
     try { const n = await importCsvMetadata(await c.file.text()); ui && ui.log(`${c.file.name}: updated metadata for ${n} scores`); }
     catch (err) { ui && ui.log(`${c.file.name}: ${err.message}`, 'err'); }
   }
-  const msg = `Imported ${res.added}` + (res.merged ? ` · ${res.merged} merged with scores you have` : '') + (res.dup ? ` · ${res.dup} duplicates skipped` : '') + (res.failed ? ` · ${res.failed} failed` : '');
+  // PDFs from a later pick get the details of a forScore backup imported earlier
+  if (!res.forScore && res.scores.length && state.settings.forScorePending) {
+    const { applyForScorePending } = await import('./forscore.js');
+    const r = await applyForScorePending(res.scores);
+    if (r.matched) (res.forScore = []).push(`forScore details applied to ${r.matched} of these` + (r.setlists ? `, ${r.setlists} setlists added` : '') + (r.left ? ` · ${r.left} backup scores still without a PDF` : ''));
+  }
+  const msg0 = `Imported ${res.added}` + (res.merged ? ` · ${res.merged} merged with scores you have` : '') + (res.dup ? ` · ${res.dup} duplicates skipped` : '') + (res.failed ? ` · ${res.failed} failed` : '');
+  const msg = res.forScore ? (res.added ? msg0 + ' · ' : '') + res.forScore.join(' · ') : msg0;
   ui ? ui.done(msg) : null;
   toast(msg);
   notify('scores');

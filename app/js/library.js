@@ -1028,7 +1028,7 @@ export function importSheet(dest = '', opts = {}) {
   const s = sheet('Import Music', h('div', {},
     h('div', { class: 'row gap', style: { marginBottom: '12px' } }, h('span', { class: 'muted' }, 'Import into'), destBtn),
     h('div', { class: 'group' },
-      opt('pages', 'Files', 'PDFs, images, text/ChordPro, zip, forScore (.4sb .4sc .4ss), backups — from iCloud, Google Drive, Dropbox, USB via the Files picker', async () => go_(await pickFiles({ accept: ACCEPT_ALL }))),
+      opt('pages', 'Files', 'PDFs, images, text/ChordPro, zip, forScore (.4sb .4sc .4ss), backups — from iCloud, Google Drive, Dropbox, USB via the Files picker. In the Files sheet, Select (top right) › Select All picks many files at once.', async () => go_(await pickFiles({ accept: ACCEPT_ALL }))),
       opt('folder', 'A Whole Folder', 'Keeps every subfolder as a folder path in your library', async () => go_(await pickFiles({ directory: true }))),
       opt('zip', 'Compressed Folder (.zip)', 'iPad tip: in Files, long-press a folder › Compress, then pick the .zip here. Folder structure is preserved.', async () => go_(await pickFiles({ accept: '.zip,application/zip' }))),
       opt('camera', 'Scan With Camera', 'Photograph pages; they become one PDF', () => { s.close(); import('./pages.js').then(m => m.scanFlow(dest)); }),
@@ -1047,13 +1047,15 @@ export function importSheet(dest = '', opts = {}) {
 function renderImport(content, top, r) {
   topbar(top, { title: 'Import' });
   const fs = h('div', { class: 'group' },
-    h('div', { class: 'gi' }, h('div', {}, h('b', {}, 'Moving from forScore takes about two minutes.'),
-      h('ol', { class: 'small', style: { paddingLeft: '18px', margin: '8px 0' } },
-        h('li', {}, 'The music: in forScore, select the scores, then Share › Save to Files. Import that folder here first.'),
-        h('li', {}, 'Titles, bookmarks and setlists: forScore’s Tools (☰) › Backup lists its backups; a long press on one saves it to Files as a .4sb. Import it after the PDFs; it holds no PDFs itself, so it fills in details for the scores already here.'),
-        h('li', {}, 'A single setlist can also be shared from forScore as a .4ss file.')),
-      h('p', { class: 'small muted' }, 'Annotations drawn in forScore are stored in forScore’s private format. To keep them, in forScore select scores › Share › “Flatten annotations” (PDF), then import those PDFs. Standlight also reads the title/composer embedded in PDFs.'))),
-    h('div', { class: 'gi' }, btn('Choose forScore files…', async () => { const files = await pickFiles({ accept: '.4sb,.4sc,.4ss,.csv,.tsv,.pdf,.zip' }); if (files.length) importItems(itemsFromFileList(files), 'forScore'); }, { class: 'primary', icon: 'zap' })));
+    h('div', { class: 'gi' }, h('div', {},
+      h('ol', { class: 'small', style: { paddingLeft: '18px', margin: '0 0 8px' } },
+        h('li', {}, h('b', {}, 'Everything in one file: '), 'forScore’s Tools (☰) › Backup › + offers an Archive (forScore 10.4.7 and later, when the iPad has room for it). An archive holds the PDFs as well as titles, bookmarks and setlists. A long press on it in that list saves it to Files.'),
+        h('li', {}, h('b', {}, 'Without an archive: '), 'Tools › Backup lists forScore’s backups, automatic ones included; a long press saves one to Files as a .4sb. A backup holds titles, bookmarks and setlists, but no PDFs. The PDFs come from selecting all scores › Share › Save to Files; the folder icon with a + in that sheet makes a new folder for them, and the .4sb can be saved into the same folder.'),
+        h('li', {}, h('b', {}, 'In Standlight: '), 'the backup and the PDFs can be picked together, or one after the other in either order. Details from a backup are kept and go to each matching PDF as it arrives, matched by file name or title.')),
+      h('p', { class: 'small muted' }, 'In the Files sheet, Select (top right) › Select All picks every file in a folder. Choose a Folder takes a whole folder, subfolders included. Pen markings drawn in forScore are counted but not imported; Share › Flatten annotations in forScore gives PDFs with the markings drawn in.'))),
+    h('div', { class: 'gi row gap wrap' },
+      btn('Choose forScore Files…', async () => { const files = await pickFiles({ accept: '.4sb,.4sc,.4ss,.csv,.tsv,.pdf,.zip' }); if (files.length) importItems(itemsFromFileList(files), 'forScore'); }, { class: 'primary', icon: 'zap' }),
+      btn('Choose a Folder…', async () => { const files = await pickFiles({ directory: true }); if (files.length) importItems(itemsFromFileList(files), 'forScore'); }, { icon: 'folder' })));
   content.replaceChildren(
     h('div', { class: 'section-h' }, 'Switch from forScore'), fs,
     h('div', { class: 'section-h' }, 'Everything else'),
