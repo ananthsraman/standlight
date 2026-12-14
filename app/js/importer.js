@@ -13,18 +13,22 @@ export const ACCEPT_ALL = '.pdf,.musicxml,.mxl,.xml,.zip,.4sc,.4sb,.4ss,.standli
 
 // ---------- Progress UI ----------
 export function progressUI(title) {
-  const bar = h('div', { class: 'progress' }, h('div', { class: 'progress-fill' }));
+  // Progress bar semantics for screen readers; the finish message goes to a polite live region
+  const bar = h('div', { class: 'progress', role: 'progressbar', 'aria-label': title, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, h('div', { class: 'progress-fill' }));
   const label = h('div', { class: 'muted small' }, 'Starting…');
   const log = h('div', { class: 'import-log' });
+  const live = h('div', { class: 'sr-live', role: 'status', 'aria-live': 'polite' });
   let cancelled = false;
-  const s = sheet(title, h('div', { class: 'dlg' }, label, bar, log), { size: 'small', modal: true, right: btn('Cancel', () => { cancelled = true; }) });
+  const s = sheet(title, h('div', { class: 'dlg' }, label, bar, log, live), { size: 'small', modal: true, right: btn('Cancel', () => { cancelled = true; }) });
+  const pct = v => { bar.firstChild.style.width = v + '%'; bar.setAttribute('aria-valuenow', String(Math.round(v))); };
   return {
-    set(i, n, text) { bar.firstChild.style.width = (n ? (100 * i / n) : 0) + '%'; label.textContent = text || `${i} of ${n}`; },
+    set(i, n, text) { pct(n ? (100 * i / n) : 0); label.textContent = text || `${i} of ${n}`; bar.setAttribute('aria-valuetext', label.textContent); },
     log(msg, cls = '') { log.append(h('div', { class: cls }, msg)); log.scrollTop = 1e9; },
     get cancelled() { return cancelled; },
     done(msg, action = null) {
       label.textContent = msg || 'Done';
-      bar.firstChild.style.width = '100%';
+      pct(100); bar.setAttribute('aria-valuetext', label.textContent);
+      live.textContent = label.textContent;
       s.head.lastChild.replaceWith(btn('Done', s.close, { class: 'primary-text' }));
       // With an action (open what was imported) the sheet stays until it is used or dismissed
       if (action) { label.after(h('div', { class: 'row gap', style: { margin: '10px 0' } }, btn(action.label, () => { s.close(); action.fn(); }, { class: 'primary', icon: 'book' }))); return; }
