@@ -18,4 +18,4 @@ export const SETLIST_ITEM_TYPES = ['score', 'bookmark', 'placeholder', 'folder']
 
 // Kinds of marking stored in annotations[].items[].t
 export const ITEM_TYPES = ['ink', 'hl', 'white', 'line', 'arrow', 'rect', 'fillrect', 'ellipse', 'cresc', 'decresc',
-  'bracket', 'slur', 'text', 'stamp'];
+  'bracket', 'slur', 'text', 'stamp', 'img'];

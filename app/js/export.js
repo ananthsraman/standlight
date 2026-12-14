@@ -2,7 +2,7 @@
 // structure, setlists (.4ss forScore-compatible, combined PDF, text, Standlight package), printing.
 import { state, getFileBlob, getAnnotations, db } from './db.js';
 import { ensurePages, cropFor, renderEntry, pageSize, drawTemplate } from './pdf.js';
-import { drawItems } from './annotate-draw.js';
+import { drawItems, loadItemImages } from './annotate-draw.js';
 import { expandSetlist, scorePaths } from './model.js';
 import { h, btn, sheet, toast, saveFile, download, cleanPath, joinPath, icon } from './util.js';
 import { progressUI } from './importer.js';
@@ -24,6 +24,7 @@ export async function buildPdf(score, { annotations = true, start = 1, end = nul
   for (let i = start - 1; i < last; i++) {
     const e = score.pages[i];
     const ann = annotations ? (await getAnnotations(score.id, e.uid)).items.filter(it => !it.l || visible.has(it.l) || !(score.layers || []).some(l => l.id === it.l)) : [];
+    await loadItemImages(ann);
     const c = crop ? cropFor(score, e) : { x: 0, y: 0, w: 1, h: 1 };
     const srcPage = e.src >= 0 && !e.blank ? src.getPage(Math.min(e.src, src.getPageCount() - 1)) : null;
     const totalRot = srcPage ? ((srcPage.getRotation().angle || 0) + (e.rot || 0)) % 360 : 0;

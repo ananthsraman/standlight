@@ -153,6 +153,14 @@ export function drawStamp(ctx, id, x, y, size, color) {
 }
 
 // ---------- Items ----------
+// Pictures over the page (forScore pen layers), decoded once per file and kept for redraws
+const IMGS = new Map();
+export async function loadItemImages(items) {
+  for (const it of items) if (it.t === 'img' && it.f && !IMGS.has(it.f)) {
+    IMGS.set(it.f, null);
+    try { const { getFileBlob } = await import('./db.js'); const b = await getFileBlob(it.f); if (b) IMGS.set(it.f, await createImageBitmap(b)); } catch { }
+  }
+}
 export function drawItems(ctx, items, W, H, crop) {
   const c = crop || { x: 0, y: 0, w: 1, h: 1 };
   const X = x => (x - c.x) / c.w * W, Y = y => (y - c.y) / c.h * H, S = v => v / c.w * W;
@@ -167,6 +175,7 @@ export function drawItem(ctx, it, X, Y, S) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (it.t === 'hl') { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = it.a ?? .38; ctx.lineCap = 'butt'; }
   switch (it.t) {
+    case 'img': { const im = IMGS.get(it.f); if (im) ctx.drawImage(im, X(it.x1), Y(it.y1), X(it.x2) - X(it.x1), Y(it.y2) - Y(it.y1)); break; }
     case 'ink': case 'hl': case 'white': {
       const p = it.p; if (!p || p.length < 3) break;
       const base = S(it.w || 0.004);
@@ -223,12 +232,14 @@ export function drawItem(ctx, it, X, Y, S) {
 
 // Hit testing (normalized coords; aspect = page height/width so distances are fair)
 export function itemBounds(it, aspect = 1.3) {
+  if (it.t === 'img') return { x1: 9, y1: 9, x2: 9, y2: 9 }; // never inside a lasso
   if (it.p) { let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9; for (let i = 0; i < it.p.length; i += 3) { x1 = Math.min(x1, it.p[i]); x2 = Math.max(x2, it.p[i]); y1 = Math.min(y1, it.p[i + 1]); y2 = Math.max(y2, it.p[i + 1]); } const pad = (it.w || .004) / 2; return { x1: x1 - pad, y1: y1 - pad / aspect, x2: x2 + pad, y2: y2 + pad / aspect }; }
   if (it.t === 'text') { const s = it.s || .025; const lines = (it.text || '').split('\n'); const w = Math.max(...lines.map(l => l.length)) * s * .55; return { x1: it.x, y1: it.y, x2: it.x + w, y2: it.y + lines.length * s * 1.2 / aspect }; }
   if (it.t === 'stamp') { const z = (it.z || .04) / 2; return { x1: it.x - z, y1: it.y - z / aspect, x2: it.x + z, y2: it.y + z / aspect }; }
   return { x1: Math.min(it.x1, it.x2), y1: Math.min(it.y1, it.y2), x2: Math.max(it.x1, it.x2), y2: Math.max(it.y1, it.y2) };
 }
 export function hitItem(it, x, y, r = 0.012, aspect = 1.3) {
+  if (it.t === 'img') return false; // removed as a layer, not by the eraser
   if (it.p) {
     const rr = r + (it.w || .004) / 2;
     // distance to each segment, not just each point: a ruler line has only two points, far apart

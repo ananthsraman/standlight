@@ -249,6 +249,7 @@ export function scoreFileIds(s) {
   const out = [];
   if (s.fileId) out.push(s.fileId); if (s.source?.fileId) out.push(s.source.fileId);
   for (const a of s.audio || []) if (a.fileId) out.push(a.fileId);
+  for (const f of s.markingFiles || []) out.push(f);
   for (const sp of s.spots || []) for (const t of sp.takes || []) if (t.fileId) out.push(t.fileId);
   return out;
 }

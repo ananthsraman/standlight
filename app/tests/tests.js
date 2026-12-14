@@ -2053,7 +2053,7 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
     </dict></plist>`;
   const pad = n => enc.encode(String(n).padEnd(16, ' '));
   const rec = (name, payload) => { const nb = enc.encode(name); return [pad(nb.length), pad(payload.length), nb, payload]; };
-  const parts = [enc.encode('<--4SBV02-->'), ...rec('00000000-0000-0000-0000-000000000000', window.fflate.gzipSync(enc.encode(xml))), ...rec('Etude-4sb.pdf|1.png', window.fflate.gzipSync(window.fflate.gzipSync(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))))];
+  const parts = [enc.encode('<--4SBV02-->'), ...rec('00000000-0000-0000-0000-000000000000', window.fflate.gzipSync(enc.encode(xml))), ...rec('Etude-4sb.pdf|1.png', window.fflate.gzipSync(window.fflate.gzipSync(Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), c => c.charCodeAt(0)))))];
   const file = new File([new Blob(parts)], 'automatic backup.4sb');
   eq(FS.read4sbV2(new Uint8Array(await file.arrayBuffer())).map(r => r.name)[1], 'Etude-4sb.pdf|1.png', 'records read to the end');
   const logs = []; const ui = { log: (m, c) => logs.push([m, c]), set() { } };
@@ -2071,6 +2071,10 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
   const sl = [...state.setlists.values()].find(x => x.title === 'Recital 4sb'); assert(sl && sl.items.length === 2, 'setlist with the score and a placeholder');
   assert(/forScore details applied to 1 of these.*1 setlists added.*1 backup scores still without a PDF/.test(res.forScore?.join(' ')), String(res.forScore));
   eq(Object.keys(state.settings.forScorePending.files), ['Elsewhere-4sb.pdf'], 'only the missing one still waits');
+  { const e0 = state.scores.get(sc.id).pages.find(x => x.src === 0); const rec = await D.getAnnotations(sc.id, e0.uid); const it = rec.items.find(x => x.t === 'img');
+    assert(it && it.l === 'forScore' && state.scores.get(sc.id).layers.some(l => l.id === 'forScore' && l.name === 'forScore markings'), 'the pen layer lies over page 1 in its own layer');
+    assert((await D.getFileBlob(it.f))?.type === 'image/png' && D.scoreFileIds(state.scores.get(sc.id)).includes(it.f), 'its picture is stored with the score');
+    assert(/pen markings on 1 pages/.test(res.forScore.join(' ')), 'and the summary counts it'); }
   // 3. one pick, backup listed first, plus an archive carrying its own PDF: order doesn't matter
   const xml2 = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Loose-4sb.PDF|title</key><string>Loose Title</string><key>Packed-4sb.pdf|title</key><string>Packed Title</string></dict></plist>`;
   const pdfPacked = new Uint8Array(await makePdf(2, 'Packed'));
