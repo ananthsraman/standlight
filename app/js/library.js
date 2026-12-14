@@ -1023,7 +1023,7 @@ export function importSheet(dest = '', opts = {}) {
   const destBtn = btn(dest || 'Files', () => pickFolder('Import into', f => { dest = f; destBtn.lastChild.textContent = f || 'Files'; }), { class: 'sm' });
   const combine = h('input', { type: 'checkbox' });
   const enhance = h('input', { type: 'checkbox' });
-  const go_ = async (files) => { if (!files.length) return; s.close(); done((await importItems(itemsFromFileList(files), dest, { combineImages: combine.checked, enhance: enhance.checked }))?.scores); };
+  const go_ = async (files) => { if (!files.length) return; s.close(); done((await importItems(itemsFromFileList(files), dest, { combineImages: combine.checked, enhance: enhance.checked, open: !opts.onImported }))?.scores); };
   const opt = (ic, title, sub, fn) => h('div', { class: 'gi click', onclick: fn }, icon(ic, 24), h('div', { class: 'grow' }, h('b', {}, title), h('div', { class: 'small muted' }, sub)), icon('fwd', 16));
   const s = sheet('Import Music', h('div', {},
     h('div', { class: 'row gap', style: { marginBottom: '12px' } }, h('span', { class: 'muted' }, 'Import into'), destBtn),

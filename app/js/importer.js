@@ -22,10 +22,12 @@ export function progressUI(title) {
     set(i, n, text) { bar.firstChild.style.width = (n ? (100 * i / n) : 0) + '%'; label.textContent = text || `${i} of ${n}`; },
     log(msg, cls = '') { log.append(h('div', { class: cls }, msg)); log.scrollTop = 1e9; },
     get cancelled() { return cancelled; },
-    done(msg) {
+    done(msg, action = null) {
       label.textContent = msg || 'Done';
       bar.firstChild.style.width = '100%';
       s.head.lastChild.replaceWith(btn('Done', s.close, { class: 'primary-text' }));
+      // With an action (open what was imported) the sheet stays until it is used or dismissed
+      if (action) { label.after(h('div', { class: 'row gap', style: { margin: '10px 0' } }, btn(action.label, () => { s.close(); action.fn(); }, { class: 'primary', icon: 'book' }))); return; }
       setTimeout(() => { if (!log.children.length || log.querySelectorAll('.err').length === 0) s.close(); }, 900);
     },
     close: s.close,
@@ -314,7 +316,11 @@ export async function importItems(items, destFolder = '', opts = {}) {
   }
   const msg0 = `Imported ${res.added}` + (res.merged ? ` · ${res.merged} merged with scores you have` : '') + (res.dup ? ` · ${res.dup} duplicates skipped` : '') + (res.failed ? ` · ${res.failed} failed` : '');
   const msg = res.forScore ? (res.added ? msg0 + ' · ' : '') + res.forScore.join(' · ') : msg0;
-  ui ? ui.done(msg) : null;
+  // A single new score opens straight away; with several, the summary offers the first
+  const openIt = s => import('./viewer.js').then(V => V.openScore(s.id));
+  const canOpen = ui && opts.open !== false && !res.forScore && res.scores.length && !ui.cancelled;
+  if (canOpen && res.scores.length === 1 && !res.failed) { ui.close(); openIt(res.scores[0]); }
+  else ui ? ui.done(msg, canOpen ? { label: `Open “${res.scores[0].title}”`, fn: () => openIt(res.scores[0]) } : null) : null;
   toast(msg);
   notify('scores');
   return res;
