@@ -2,7 +2,7 @@
 // make stamp), text, stamps, shapes, ruler, layers, presets, undo/redo. Apple Pencil aware.
 import { state, putAnnotations, saveScore, setSetting, uid } from './db.js';
 import { cropFor } from './pdf.js';
-import { V, show, annRec, redrawAnnotations, updateChrome } from './viewer.js';
+import { V, show, annRec, redrawAnnotations, updateChrome, penRecorder } from './viewer.js';
 import { drawItems, drawItem, STAMPS, STAMP_CATS, STAMP_MAP, drawStamp, hitItem, itemBounds, moveItem, scaleItem, registerCustomStamps, stampName } from './annotate-draw.js';
 import { h, icon, btn, menu, toast, sheet, promptDlg, confirmDlg, $, $$, clamp, debounce } from './util.js';
 
@@ -43,36 +43,23 @@ export async function startAnnotating() {
 // Until the Pencil lifts, its moves are followed wherever the browser sends them (the page underneath
 // received the touch-down), including moves made while the toolbar was opening.
 let penStarting = false;
-export async function penStart(e) {
-  if (V.annotating || penStarting) return;
+export async function penStart(e, rec = penRecorder(e)) {
+  if (V.annotating || penStarting) { rec.done(); return; }
   // Opening the toolbar moves the page out of its way, so this first stroke is measured against
   // where the page was when the Pencil touched it: the ink lands on the notes the user wrote on.
   const s0 = slotAt(e.clientX, e.clientY);
-  if (!s0) return;
+  if (!s0) { rec.done(); return; }
   const start = { uid: s0._entry?.uid, rect: s0.getBoundingClientRect() };
   penStarting = true;
-  const pid = e.pointerId, early = []; let up = null, live = false;
-  // Before the stroke begins every move is kept; after, the overlay's own listener handles moves sent to it.
-  // A stored event's coalesced points aren't usable once the browser has delivered it, so copy them now.
-  const copy = ev => {
-    const pt = x => ({ pointerId: x.pointerId, pointerType: x.pointerType, clientX: x.clientX, clientY: x.clientY, pressure: x.pressure });
-    const co = ev.getCoalescedEvents ? ev.getCoalescedEvents().map(pt) : [];
-    return { ...pt(ev), getCoalescedEvents: () => co };
-  };
-  const onMv = ev => { if (ev.pointerId !== pid) return; if (!live) early.push(copy(ev)); else if (ev.target !== A.ov) onMove(ev); };
-  const onEnd = ev => {
-    if (ev.pointerId !== pid) return;
-    if (live) { done(); if (ev.target !== A.ov) onUp(ev); } else up = copy(ev);
-  };
-  const done = () => { removeEventListener('pointermove', onMv, true); removeEventListener('pointerup', onEnd, true); removeEventListener('pointercancel', onEnd, true); };
-  addEventListener('pointermove', onMv, true); addEventListener('pointerup', onEnd, true); addEventListener('pointercancel', onEnd, true);
   try {
     if (!['ink', 'hl', 'white', 'erase', 'shape'].includes(A.tool)) A.tool = 'ink';
     await startAnnotating(); updateChrome();
-  } catch (err) { done(); throw err; } finally { penStarting = false; }
+  } catch (err) { rec.done(); throw err; } finally { penStarting = false; }
   onDown(e, start);
-  for (const m of early) onMove(m);
-  if (up) { done(); await onUp(up); } else live = true;
+  for (const m of rec.early) onMove(m);
+  // After the stroke begins, moves sent to the overlay reach its own listener; others are passed on here
+  if (rec.up) { rec.done(); await onUp(rec.up); }
+  else rec.live = { move: ev => { if (ev.target !== A.ov) onMove(ev); }, end: ev => { if (ev.target !== A.ov) onUp(ev); } };
 }
 export async function stopAnnotating() {
   V.annotating = false;
