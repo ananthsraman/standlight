@@ -189,7 +189,7 @@ export async function restoreBackup(file) {
       h('p', {}, `Restore from “${file.name}” (${fmtBytes(file.size)})?`),
       h('div', { class: 'group' },
         h('div', { class: 'gi click', onclick: () => { res('sync'); sh.close(); } }, icon('sync'), h('div', { class: 'grow' }, h('b', {}, 'Sync (for a backup from your other device)'), h('div', { class: 'small muted' }, 'Combine both libraries item by item — the newest edit of every score, marking, bookmark and setlist wins, and deletions carry over. A restore point is saved first.'))),
-        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Add everything from the backup; keep what you have. Items in both are updated to the backup version.'))),
+        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Add everything from the backup; keep what you have. Items in both are updated to the backup version. A restore point is saved first.'))),
         h('div', { class: 'gi click', onclick: () => { res('replace'); sh.close(); } }, icon('rotate'), h('div', { class: 'grow' }, h('b', { style: { color: 'var(--danger)' } }, 'Replace'), h('div', { class: 'small muted' }, 'Erases this library, then restores the backup exactly.'))))), { size: 'small', onClose: () => res(null) });
   });
   if (!mode) return;
@@ -209,6 +209,8 @@ export async function restoreBackup(file) {
       const stats = await S.mergeManifest(manifest, async id => byId.has(id) ? new Blob([byId.get(id)], { type: typeOf(id) }) : null, (i, n) => ui.set(i, n, `Adding files ${i}/${n}`));
       ui.done(S.describe(stats)); return;
     }
+    // Merge and Replace overwrite what's here: a restore point first, as Sync makes, so it can be undone
+    await autoSnapshot(true, `Before ${mode === 'replace' ? 'replacing with' : 'merging'} ${file.name}`);
     if (mode === 'replace') for (const s of [...META_STORES, 'files', 'annotations']) await db.clear(s);
     ui.set(0, 1, 'Writing files…');
     const typeOf = id => { for (const s of manifest.scores) { if (s.fileId === id) return 'application/pdf'; } return ''; };
