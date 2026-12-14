@@ -2164,6 +2164,25 @@ test('Security: an oversized or broken hub list is reported and changes nothing'
     eq(state.scores.size, n0, 'no scores were added'); eq(Object.keys(hb.items).length, 0, 'and the hub has no items');
   } finally { window.fetch = realFetch; }
 });
+test('Security: a zip that would unpack past the size or file-count limits is refused before unpacking', async () => {
+  const Z = window.fflate, L = I.ZIP_LIMITS, saved = { ...L };
+  const zip = Z.zipSync({ 'a.pdf': await makePdf(1, 'Zip A'), 'pad.bin': new Uint8Array(400000) });
+  try {
+    eq(Object.keys(await I.unzip(zip)).sort(), ['a.pdf', 'pad.bin'], 'within the limits it unpacks');
+    L.total = 300000;
+    let msg = ''; await I.unzip(zip).catch(e => msg = e.message);
+    assert(/unpacks to .* GB; zips that unpack to up to/.test(msg), 'over the total it is refused: ' + msg);
+    Object.assign(L, saved); L.count = 1;
+    msg = ''; await I.unzip(zip).catch(e => msg = e.message);
+    assert(/lists 2 files; zips of up to 1 files/.test(msg), 'over the file count it is refused: ' + msg);
+    Object.assign(L, saved); L.file = 300000;
+    const out = await I.unzip(zip);
+    eq(Object.keys(out), ['a.pdf'], 'a single over-size file is left out'); eq(out.__skipped, 'pad.bin', 'and named');
+    Object.assign(L, saved); L.total = 300000;
+    const r = await I.importItems([{ file: new File([zip], 'Huge.zip'), rel: '' }], 'Zip', { silent: true });
+    eq(r.failed, 1, 'an import of it counts as failed'); eq(r.scores.length, 0, 'and adds nothing');
+  } finally { Object.assign(L, saved); }
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');
