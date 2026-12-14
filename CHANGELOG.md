@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- Importing a single score opens it straight away. Importing several shows the summary with a button that opens the first.
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed

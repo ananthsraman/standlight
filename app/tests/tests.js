@@ -2108,6 +2108,19 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
   assert(!document.querySelector('.sheet-wrap'), 'no Display Options sheet');
   Vw.closeViewer(); await sleep(200);
 });
+test('Import: one new score opens straight away; several show the summary with an Open button for the first', async () => {
+  const Vw = await import('../js/viewer.js');
+  const f = async (n, name) => ({ file: new File([await makePdf(n, name)], name + '.pdf'), rel: '' });
+  await I.importItems([await f(2, 'Open Me Straight Away')], 'Tests/OpenAfter', { dedupe: false });
+  await until(() => Vw.V.open && Vw.V.score?.title === 'Open Me Straight Away', 3000);
+  assert(Vw.V.open && Vw.V.score.title === 'Open Me Straight Away', 'the imported score is open');
+  await Vw.closeViewer(); await sleep(200);
+  await I.importItems([await f(1, 'First Of Two'), await f(1, 'Second Of Two')], 'Tests/OpenAfter', { dedupe: false });
+  const b = [...document.querySelectorAll('.sheet button')].find(x => /Open “First Of Two”/.test(x.textContent));
+  assert(b && !Vw.V.open, 'two imports: an Open button and nothing opened yet');
+  b.click(); await until(() => Vw.V.open, 3000); eq(Vw.V.score?.title, 'First Of Two', 'the button opens the first');
+  await Vw.closeViewer(); await sleep(200);
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');
