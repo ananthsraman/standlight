@@ -2144,6 +2144,26 @@ test('Security: a hub item named __proto__ cannot make later items overwrite an 
     eq(sls.map(x => x.title), ['Real'], 'only the setlist with a text title'); eq(sls[0].items.length, 1, 'with only its text entries');
   } finally { window.fetch = realFetch; }
 });
+test('Security: an oversized or broken hub list is reported and changes nothing', async () => {
+  const H = await import('../js/hubs.js');
+  let body = '';
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => String(u).endsWith('/hub.json') ? new Response(body) : realFetch(u, o);
+  try {
+    const n0 = state.scores.size;
+    const hb = { id: D.uid('h_'), url: 'https://hub.test/big/hub.json', kind: 'url', name: 'Big Hub', items: {}, lastSync: 0, auto: false, createdAt: Date.now() };
+    body = JSON.stringify({ items: [{ file: 'a.pdf', title: 'x'.repeat(5.1e6) }] });
+    await H.syncHub(hb);
+    assert(/up to 5 MB/.test(hb.error), 'an over-5 MB list is reported: ' + hb.error);
+    body = '{"items": [';
+    await H.syncHub(hb);
+    assert(/valid JSON/.test(hb.error), 'a broken list is reported: ' + hb.error);
+    body = 'null';
+    await H.syncHub(hb);
+    assert(/valid JSON/.test(hb.error), 'and so is a list that is not an object');
+    eq(state.scores.size, n0, 'no scores were added'); eq(Object.keys(hb.items).length, 0, 'and the hub has no items');
+  } finally { window.fetch = realFetch; }
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');

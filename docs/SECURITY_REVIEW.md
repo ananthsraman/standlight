@@ -42,6 +42,7 @@ No finding allowed script execution.
 
 ## Accepted risks (not changed)
 
+- **Hub list size:** since #157, a hub.json over 5 MB is not read and at most 5000 items are taken.
 - **Very large or "zip bomb" files** chosen by the user can exhaust the iPad's memory during import. There is no data loss: the import fails and the library is untouched.
 - **Hub owners are trusted with their own scores.** An update replaces the PDF of a score from that hub. If the page count changes, markings on the old pages no longer line up.
 - **A Standlight backup is trusted like the library it came from.** *Merge* and *Replace* take its records and settings as they are (now with a restore point first). Backups from other people should be opened with *Sync* or not at all.

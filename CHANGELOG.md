@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Shared Hubs: a hub list file over 5 MB, or one that isn't valid JSON, is reported on the hub ("Standlight reads hub lists up to 5 MB", "isn't valid JSON") and changes nothing; at most 5000 items are taken from a list.
 - Restoring a backup with Merge or Replace saves a restore point first (as Sync already did), so the library as it was can be brought back from Settings › Backups.
 - Security: a Shared Hub listing with an item named `__proto__` could make later items overwrite an existing hub score; such names are now ignored, and hub setlists must have text titles and entries. The offline cache no longer stores a page's address with its query, so a Dropbox or OneDrive sign-in return (`?code=…`) is not kept on the device.
 - Face gestures at a music stand: a face 60–90 cm away was often not found, because it is small in the front camera's wide view. The camera now runs at 640×480 and the face model looks at a square around the face seen last (or the middle of the frame while none is), so a distant face fills more of what it sees. The camera label adds "face small in the frame (far from the camera)" when the face is under about a tenth of the frame's width.
