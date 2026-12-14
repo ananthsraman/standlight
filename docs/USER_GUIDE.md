@@ -23,11 +23,15 @@ Standlight is a static site, so any HTTPS host works: fork the repository and tu
 
 ## 2. Switching from forScore
 
-Standlight reads as much of forScore's data as it can. forScore's backup format is not documented, so do one or more of the following:
+Standlight reads forScore's own backup files. forScore's [backup help](https://forscore.co/kb/backing-up/) describes two kinds, both made in **Tools › Backup**:
+
+- **Archive** (Tools › Backup › **+** › Archive, forScore 10.4.7 and later, when the iPad has room): one file with the PDFs and forScore's details. Importing it brings everything over in one step.
+- **Backup** (`.4sb`, including the automatic backups listed there): forScore's details only — titles, tempos, bookmarks and setlists — **no PDFs**. The PDFs come separately: select all scores › Share › Save to Files; the folder icon with a + in that sheet makes a new folder, and the `.4sb` can be saved into the same folder (a long press on a backup in Tools › Backup saves it to Files).
+
+In Standlight, Import › Switch from forScore takes the archive, or the backup and PDFs together (**Choose a Folder** takes the whole folder). They can also come one after the other in either order: the backup's details are kept and go to each matching PDF as it arrives, matched by file name or title. In the Files sheet, Select (top right) › Select All picks every file in a folder. Pen markings drawn in forScore are counted but not imported.
 
 | What you want to keep | Do this in forScore | Then in Standlight |
 |---|---|---|
-| **Titles, bookmarks, setlists** | Tools › Backup lists forScore's backups (automatic ones included); a long press on one saves it to Files (`.4sb`) | Import the PDFs first (*Just the PDFs*, below), then Import › Switch from forScore › the `.4sb`. The backup holds no PDFs: it fills in titles, tempos, bookmarks and setlists for the scores already imported, matched by file name. Pen markings in it are not imported. |
 | **Setlists** | Share a setlist › "forScore setlist" (`.4ss`) | Import it. Scores are matched by title or filename. |
 | **Metadata** | Tools › Export metadata (CSV) | Backup & Restore › Import Metadata (CSV) |
 | **Annotations** | Share › Flatten annotations (PDF) | Import the flattened PDFs |

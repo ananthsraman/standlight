@@ -2057,20 +2057,30 @@ test('forScore backup (4SBV02, no PDFs): details go to matching scores; without 
   const file = new File([new Blob(parts)], 'automatic backup.4sb');
   eq(FS.read4sbV2(new Uint8Array(await file.arrayBuffer())).map(r => r.name)[1], 'Etude-4sb.pdf|1.png', 'records read to the end');
   const logs = []; const ui = { log: (m, c) => logs.push([m, c]), set() { } };
-  // 1. nothing matching yet: no setlists of placeholders, and the message says what the backup holds
+  // 1. nothing matching yet: no setlists of placeholders; the message says what the backup holds; the details are kept
   const before = state.setlists.size;
-  await FS.importForScoreFile(file, '', ui);
-  const msg = logs.map(l => l[0]).join(' ');
-  assert(/lists 2 scores and 1 setlists, with pen markings on 1 pages, but holds no PDFs/.test(msg), msg);
-  assert(/None of those scores are in the library yet/.test(msg), 'says none are here yet');
+  const r1 = await FS.importForScoreFile(file, '', ui);
+  assert(/2 scores and 1 setlists listed · details applied to 0 scores · 2 of its scores not in Standlight yet.*pen markings on 1 pages/.test(r1.summary), r1.summary);
   eq(state.setlists.size, before, 'no empty setlists created');
-  // 2. after the PDF is imported: title, tempo, bookmark and setlist applied
-  const r = await I.addPdf(await makePdf(3, 'Etude'), { name: 'Etude-4sb.pdf', path: 'Tests', dedupe: false }); const sc = r.score;
-  logs.length = 0; await FS.importForScoreFile(file, '', ui);
-  eq(state.scores.get(sc.id).title, 'Etude No. 1'); eq(state.scores.get(sc.id).bpm, 96);
+  assert(state.settings.forScorePending?.files['Etude-4sb.pdf'], 'details kept for later');
+  // 2. the PDF arrives later, saved by Files under a slightly different name: details follow it
+  const res = await I.importItems([{ file: new File([await makePdf(3, 'Etude')], 'Etude 4sb (1).pdf'), rel: '' }], 'Tests', { silent: true, dedupe: false });
+  const sc = state.scores.get(res.scores[0].id);
+  eq(sc.title, 'Etude No. 1'); eq(sc.bpm, 96);
   const bm = [...state.bookmarks.values()].find(b => b.scoreId === sc.id && b.title === 'Coda'); assert(bm && bm.start === 2, 'bookmark on page 2');
   const sl = [...state.setlists.values()].find(x => x.title === 'Recital 4sb'); assert(sl && sl.items.length === 2, 'setlist with the score and a placeholder');
-  assert(/applied to 1 scores already in the library/.test(logs.map(l => l[0]).join(' ')), 'reports what it applied');
+  assert(/forScore details applied to 1 of these.*1 setlists added.*1 backup scores still without a PDF/.test(res.forScore?.join(' ')), String(res.forScore));
+  eq(Object.keys(state.settings.forScorePending.files), ['Elsewhere-4sb.pdf'], 'only the missing one still waits');
+  // 3. one pick, backup listed first, plus an archive carrying its own PDF: order doesn't matter
+  const xml2 = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Loose-4sb.PDF|title</key><string>Loose Title</string><key>Packed-4sb.pdf|title</key><string>Packed Title</string></dict></plist>`;
+  const pdfPacked = new Uint8Array(await makePdf(2, 'Packed'));
+  const arch = new File([new Blob([enc.encode('<--4SBV02-->'), ...rec('11111111-0000-0000-0000-000000000000', window.fflate.gzipSync(enc.encode(xml2))), ...rec('Packed-4sb.pdf', window.fflate.gzipSync(pdfPacked))])], 'archive.4sb');
+  const res3 = await I.importItems([{ file: arch, rel: '' }, { file: new File([await makePdf(1, 'Loose')], 'loose-4SB.pdf'), rel: '' }], 'Tests', { silent: true, dedupe: false });
+  const titles = res3.scores.map(x => state.scores.get(x.id).title).sort();
+  eq(titles, ['Loose Title', 'Packed Title'], 'the loose PDF and the archived one both get their titles');
+  assert(/1 PDFs added from the archive · details applied to 2 scores/.test(res3.forScore.join(' ')), String(res3.forScore));
+  eq(FS.normName('Étude No. 1 copy.pdf'), 'etude no 1', 'names compare without accents, case, punctuation or copy suffixes');
+  await D.setSetting('forScorePending', null);
 });
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {

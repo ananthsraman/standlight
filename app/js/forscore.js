@@ -4,7 +4,7 @@
 //   1. If the file is a zip → unpack every PDF (keeping folders) and read any plist/xml/csv inside for metadata.
 //   2. If it's a plist → mine it for {filename → metadata} records and setlists, apply to the library.
 //   3. Otherwise → carve embedded PDFs straight out of the bytes.
-import { state, saveScore, newScore, saveBookmark, uid } from './db.js';
+import { state, saveScore, newScore, saveBookmark, uid, setSetting } from './db.js';
 import { addPdf, unzip, parseCSV, importCsvMetadata } from './importer.js';
 import { cleanPath, joinPath, titleFromFilename, toast } from './util.js';
 import { newSetlist, addToSetlist } from './model.js';
@@ -101,35 +101,82 @@ export function read4sbV2(bytes) {
   }
   return recs;
 }
+// Names as forScore and Files may spell them: case, accents, punctuation, ".pdf", and the " 2" / "(1)" / " copy"
+// that Save to Files adds when a name is taken
+export function normName(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/\.pdf$/, '').replace(/(\s*\(\d+\)|\s+copy(\s+\d+)?|\s+\d)$/, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
 async function importBackupV2(bytes, fname, log, result) {
   const recs = read4sbV2(bytes);
   let lib;
   try { lib = parseAnyPlist(window.fflate.gunzipSync(recs[0].data)) || {}; }
   catch (e) { log(`${fname}: the library inside this forScore backup is not readable (${e.message}).`, 'err'); return result; }
-  const files = new Map(), setlists = [];
+  const files = {}, setlists = [];
   for (const [k, v] of Object.entries(lib)) {
     if (k.startsWith('&SET;')) { setlists.push({ title: k.slice(5), items: (Array.isArray(v) ? v : []).map(it => ({ kind: 'score', path: String(it?.FilePath || ''), title: String(it?.Title || '') })) }); continue; }
     const parts = k.split('|'); if (parts.length !== 2 || !/\.pdf$/i.test(parts[0])) continue;
-    const r = files.get(parts[0]) || { file: parts[0] }; files.set(parts[0], r);
+    const r = files[parts[0]] || (files[parts[0]] = { file: parts[0] });
     if (parts[1] === 'bookmarks') r.bookmarks = (Array.isArray(v) ? v : []).map(b => ({ title: String(b?.Title || 'Bookmark'), page: Math.max(1, parseInt(b?.['First Page']) || 1) }));
-    else if (['title', 'bpm', 'composer', 'composers', 'genre', 'genres', 'tags', 'key', 'rating', 'difficulty'].includes(parts[1])) r[parts[1].replace(/^(composer|genre)$/, '$1s')] = v;
+    else if (['title', 'bpm', 'composer', 'composers', 'genre', 'genres', 'tags', 'key', 'rating', 'difficulty'].includes(parts[1])) r[parts[1].replace(/^(composer|genre)$/, '$1s')] = v instanceof Date ? v.toISOString() : v;
   }
-  const pens = recs.slice(1).filter(r => /\.png$/i.test(r.name)).length;
-  const idx = new Map([...files.values()].map(r => [r.file.toLowerCase(), r]));
-  let matched = 0, bms = 0;
-  for (const s of [...state.scores.values()]) {
-    const r = !s.deletedAt && s.filename && idx.get(s.filename.toLowerCase()); if (!r) continue;
-    Object.assign(s, toMeta(r)); await saveScore(s); matched++;
-    const have = new Set([...state.bookmarks.values()].filter(b => b.scoreId === s.id).map(b => b.title));
-    for (const b of r.bookmarks || []) if (!have.has(b.title)) { const p = Math.min(b.page, s.pageCount || b.page); await saveBookmark({ id: uid('b_'), scoreId: s.id, title: b.title, start: p, end: p }); bms++; }
+  // An archive (Tools › Backup › + › Archive) also carries the PDFs themselves
+  let added = 0;
+  for (const r of recs.slice(1)) {
+    if (!/\.pdf$/i.test(r.name) || r.name.includes('|')) continue;
+    let d = r.data; try { while (d[0] === 0x1f && d[1] === 0x8b) d = window.fflate.gunzipSync(d); } catch { continue; }
+    if (td.decode(d.slice(0, 5)) !== '%PDF-') continue;
+    try { const a = await addPdf(d, { name: r.name.split('/').pop(), path: 'forScore' }); if (!a.duplicate) { added++; result.added++; result.scores.push(a.score); } }
+    catch (e) { log(`${r.name}: ${e.message}`, 'err'); }
   }
-  // Setlists only once some of their scores are here; otherwise they'd be all placeholders
-  if (matched) await applySetlists(setlists, log);
-  result.meta = matched;
-  const what = `${fname}: this forScore backup lists ${files.size} scores and ${setlists.length} setlists` + (pens ? `, with pen markings on ${pens} pages` : '') + ', but holds no PDFs (forScore backups leave them out).';
-  if (matched) log(`${what} Titles and details applied to ${matched} scores already in the library; ${bms} bookmarks and ${setlists.length} setlists added. ${files.size - matched} of its scores are not in the library. Pen markings from forScore are not imported.`);
-  else log(`${what} None of those scores are in the library yet. Once their PDFs are imported (in forScore: select the scores, then Share › Save to Files), importing this backup again adds their titles, bookmarks and setlists.`, 'err');
+  const pens = recs.slice(1).filter(r => /\|\d+\.png$/i.test(r.name)).length;
+  const total = Object.keys(files).length;
+  // Kept until every score has arrived, so PDFs imported later (in any order) still get their details
+  await setSetting('forScorePending', { name: fname, at: Date.now(), files, setlists, setlistsDone: false });
+  const r = await applyForScorePending();
+  const s = [`forScore backup: ${total} scores and ${setlists.length} setlists listed`];
+  if (added) s.push(`${added} PDFs added from the archive`);
+  s.push(`details applied to ${r.matched} scores` + (r.bookmarks ? ` (${r.bookmarks} bookmarks)` : ''));
+  if (r.setlists) s.push(`${r.setlists} setlists added`);
+  if (r.left) s.push(`${r.left} of its scores not in Standlight yet; their details apply when those PDFs are imported`);
+  if (pens) s.push(`pen markings on ${pens} pages not imported`);
+  result.meta = r.matched; result.summary = s.join(' · ');
+  log(result.summary, r.matched ? '' : 'err');
   return result;
+}
+
+// Apply a kept forScore backup to scores in the library (all, or the ones just imported)
+export async function applyForScorePending(scores = null) {
+  const pend = state.settings.forScorePending;
+  const out = { matched: 0, bookmarks: 0, setlists: 0, left: 0 };
+  if (!pend || !pend.files) return out;
+  const byFile = new Map(), byNorm = new Map();
+  for (const r of Object.values(pend.files)) {
+    byFile.set(r.file.toLowerCase(), r);
+    for (const n of [normName(r.file), normName(r.title)]) if (n && !byNorm.has(n)) byNorm.set(n, r);
+  }
+  const used = new Set();
+  for (const s of scores || [...state.scores.values()]) {
+    if (s.deletedAt) continue;
+    const fn = (s.filename || '').split('/').pop();
+    const r = byFile.get(fn.toLowerCase()) || byNorm.get(normName(fn)) || byNorm.get(normName(s.title));
+    if (!r || used.has(r.file)) continue;
+    used.add(r.file);
+    Object.assign(s, toMeta(r)); await saveScore(s); out.matched++;
+    const have = new Set([...state.bookmarks.values()].filter(b => b.scoreId === s.id).map(b => b.title));
+    for (const b of r.bookmarks || []) if (!have.has(b.title)) { const p = Math.min(b.page, s.pageCount || b.page); await saveBookmark({ id: uid('b_'), scoreId: s.id, title: b.title, start: p, end: p }); out.bookmarks++; }
+    delete pend.files[r.file];
+  }
+  // Setlists once some of their scores are here; earlier they'd be all placeholders
+  if (out.matched && !pend.setlistsDone) {
+    const findMatch = it => { const n = normName(it.path.split('/').pop()) || normName(it.title); return [...state.scores.values()].find(s => !s.deletedAt && (normName((s.filename || '').split('/').pop()) === n || normName(s.title) === n)); };
+    for (const sl of pend.setlists) for (const it of sl.items) { const m = findMatch(it); if (m) { it.path = m.filename || it.path; it.title = m.title; } }
+    await applySetlists(pend.setlists, null); out.setlists = pend.setlists.length; pend.setlistsDone = true;
+  }
+  out.left = Object.keys(pend.files).length;
+  await setSetting('forScorePending', out.left ? pend : null);
+  return out;
 }
 
 // Find embedded PDF byte ranges
