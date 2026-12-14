@@ -19,7 +19,7 @@ A `.standlight` file is a zip archive containing:
 | Entry | Content |
 |---|---|
 | `standlight.json` | The manifest: every record below, as JSON (UTF-8). |
-| `files/<fileId>` | The bytes of one stored file: a score's PDF, an audio track, a recording or a Practice Spot take. No extension; the type follows from the record that points to it. |
+| `files/<fileId>` | The bytes of one stored file: a score's PDF, an audio track, a recording, a Practice Spot take or a picture used as a marking. No extension; the type follows from the record that points to it. |
 
 ### Encrypted backups
 
@@ -85,6 +85,7 @@ One record per piece of music. The PDF is `files/<fileId>`.
 | `beatsPerPage`, `turnTimes` | Automatic page-turn timing for the metronome and audio. |
 | `favorite`, `lastPage`, `playCount`, `addedAt`, `openedAt`, `updatedAt`, `deletedAt` | State and history. `updatedAt` decides which copy wins in a sync. |
 | `hub` | `{hubId, remote}` when the score comes from a Shared Hub. |
+| `markingFiles` | File IDs of pictures used by `img` markings on this score's pages (forScore pen layers). |
 | `source` | Where it came from. For MusicXML imports: `{kind: "musicxml", fileId, semis}`, the original MusicXML file and the transposition used. |
 | `related[]` | IDs of linked versions (e.g. full score and part). |
 | `thumb`, `thumbV`, `text` | A JPEG data-URL thumbnail, its version, and text extracted for search. Rebuildable; readers may ignore them. |
@@ -157,6 +158,7 @@ Every item has `t` (its kind), and usually `c` (color, CSS), `a` (opacity 0–1)
 | `slur` | `x1, y1, x2, y2, w` | Curve from start to end. |
 | `text` | `x, y, text, s, i, b, f?` | Text whose top-left is at `x, y`; `s` size, `i` italic, `b` bold, `f` font. |
 | `stamp` | `x, y, s, z` | A stamp centered at `x, y`. `s` is the stamp's ID (e.g. `vlv13` for valves 1 and 3), `z` its size. Custom stamps are kept in the `customStamps` setting. |
+| `img` | `f, x1, y1, x2, y2` | A picture laid over the page: `files/<f>` (PNG), stretched over the rectangle. Used for pen markings imported from forScore, in a `forScore` layer. Removed with its layer, not by the eraser. |
 
 ## Compatibility promise
 

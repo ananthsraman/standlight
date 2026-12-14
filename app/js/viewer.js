@@ -5,7 +5,7 @@ import { state, saveScore, saveBookmark, getAnnotations, uid, db, notify, setSet
 import { ensurePages, pageSize, renderEntry, cropFor, clearRenderCache } from './pdf.js';
 import { h, icon, btn, menu, toast, sheet, promptDlg, confirmDlg, $, $$, clamp, fmtDur, debounce, LABEL_COLORS, norm, closeMenus, closeTopSheet, reduceMotion, scrollBehavior } from './util.js';
 import { expandSetlist, pushRecent } from './model.js';
-import { drawItems } from './annotate-draw.js';
+import { drawItems, loadItemImages } from './annotate-draw.js';
 import { drawSpots } from './spots.js';
 
 export const V = { open: false };
@@ -289,6 +289,7 @@ export async function drawAnnotationsOn(canvas, e, w, hh) {
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, hh);
   const vis = new Set((V.score.layers || []).filter(l => l.visible !== false).map(l => l.id));
+  await loadItemImages(rec.items);
   drawItems(ctx, rec.items.filter(it => !it.l || vis.has(it.l) || !(V.score.layers || []).some(l => l.id === it.l)), w, hh, cropFor(V.score, e));
 }
 export async function redrawAnnotations() {

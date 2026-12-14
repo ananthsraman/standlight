@@ -310,7 +310,7 @@ export async function importItems(items, destFolder = '', opts = {}) {
   if (!res.forScore && res.scores.length && state.settings.forScorePending) {
     const { applyForScorePending } = await import('./forscore.js');
     const r = await applyForScorePending(res.scores);
-    if (r.matched) (res.forScore = []).push(`forScore details applied to ${r.matched} of these` + (r.setlists ? `, ${r.setlists} setlists added` : '') + (r.left ? ` · ${r.left} backup scores still without a PDF` : ''));
+    if (r.matched) (res.forScore = []).push(`forScore details applied to ${r.matched} of these` + (r.pens ? `, pen markings on ${r.pens} pages` : '') + (r.setlists ? `, ${r.setlists} setlists added` : '') + (r.left ? ` · ${r.left} backup scores still without a PDF` : ''));
   }
   const msg0 = `Imported ${res.added}` + (res.merged ? ` · ${res.merged} merged with scores you have` : '') + (res.dup ? ` · ${res.dup} duplicates skipped` : '') + (res.failed ? ` · ${res.failed} failed` : '');
   const msg = res.forScore ? (res.added ? msg0 + ' · ' : '') + res.forScore.join(' · ') : msg0;

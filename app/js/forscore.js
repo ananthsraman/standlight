@@ -4,7 +4,8 @@
 //   1. If the file is a zip → unpack every PDF (keeping folders) and read any plist/xml/csv inside for metadata.
 //   2. If it's a plist → mine it for {filename → metadata} records and setlists, apply to the library.
 //   3. Otherwise → carve embedded PDFs straight out of the bytes.
-import { state, saveScore, newScore, saveBookmark, uid, setSetting } from './db.js';
+import { state, saveScore, newScore, saveBookmark, uid, setSetting, putFile, getAnnotations, putAnnotations } from './db.js';
+import { ensurePages } from './pdf.js';
 import { addPdf, unzip, parseCSV, importCsvMetadata } from './importer.js';
 import { cleanPath, joinPath, titleFromFilename, toast } from './util.js';
 import { newSetlist, addToSetlist } from './model.js';
@@ -130,26 +131,52 @@ async function importBackupV2(bytes, fname, log, result) {
     try { const a = await addPdf(d, { name: r.name.split('/').pop(), path: 'forScore' }); if (!a.duplicate) { added++; result.added++; result.scores.push(a.score); } }
     catch (e) { log(`${r.name}: ${e.message}`, 'err'); }
   }
-  const pens = recs.slice(1).filter(r => /\|\d+\.png$/i.test(r.name)).length;
+  // Pen layers: "<file>|<page>.png", gzipped (twice in the backups seen), page counted from 1
+  const pens = {}; let penCount = 0;
+  for (const r of recs.slice(1)) {
+    const m = /^(.*\.pdf)\|(\d+)\.png$/i.exec(r.name); if (!m) continue;
+    let d = r.data; try { while (d[0] === 0x1f && d[1] === 0x8b) d = window.fflate.gunzipSync(d); } catch { continue; }
+    if (d[0] !== 0x89 || d[1] !== 0x50) continue;
+    (pens[m[1]] ||= []).push({ page: parseInt(m[2]), f: await putFile(new Blob([d], { type: 'image/png' }), `${m[1]} p${m[2]} markings.png`) }); penCount++;
+  }
   const total = Object.keys(files).length;
   // Kept until every score has arrived, so PDFs imported later (in any order) still get their details
+  for (const [f, list] of Object.entries(pens)) if (files[f]) files[f].pens = list;
   await setSetting('forScorePending', { name: fname, at: Date.now(), files, setlists, setlistsDone: false });
   const r = await applyForScorePending();
   const s = [`forScore backup: ${total} scores and ${setlists.length} setlists listed`];
   if (added) s.push(`${added} PDFs added from the archive`);
-  s.push(`details applied to ${r.matched} scores` + (r.bookmarks ? ` (${r.bookmarks} bookmarks)` : ''));
+  s.push(`details applied to ${r.matched} scores` + (r.bookmarks ? ` (${r.bookmarks} bookmarks)` : '') + (r.pens ? `, pen markings on ${r.pens} pages` : ''));
   if (r.setlists) s.push(`${r.setlists} setlists added`);
   if (r.left) s.push(`${r.left} of its scores not in Standlight yet; their details apply when those PDFs are imported`);
-  if (pens) s.push(`pen markings on ${pens} pages not imported`);
+  if (penCount > r.pens && r.left) s.push(`pen markings on ${penCount - r.pens} pages kept for them`);
   result.meta = r.matched; result.summary = s.join(' · ');
   log(result.summary, r.matched ? '' : 'err');
   return result;
 }
 
+// forScore's pen layer for a page becomes a picture over that page, in a "forScore markings" layer that can be
+// hidden or deleted like any other (the strokes themselves are not editable)
+async function layPens(s, pens) {
+  if (!pens.length) return 0;
+  ensurePages(s);
+  s.layers = s.layers?.length ? s.layers : [{ id: 'L1', name: 'Markings', visible: true }];
+  if (!s.layers.some(l => l.id === 'forScore')) s.layers.push({ id: 'forScore', name: 'forScore markings', visible: true });
+  let n = 0;
+  for (const p of pens) {
+    const e = s.pages.find(x => x.src === p.page - 1); if (!e) continue;
+    const rec = await getAnnotations(s.id, e.uid);
+    if (!rec.items.some(it => it.t === 'img' && it.f === p.f)) { rec.items.unshift({ t: 'img', f: p.f, x1: 0, y1: 0, x2: 1, y2: 1, l: 'forScore' }); await putAnnotations(rec); }
+    (s.markingFiles ||= []).includes(p.f) || s.markingFiles.push(p.f); n++;
+  }
+  await saveScore(s);
+  return n;
+}
+
 // Apply a kept forScore backup to scores in the library (all, or the ones just imported)
 export async function applyForScorePending(scores = null) {
   const pend = state.settings.forScorePending;
-  const out = { matched: 0, bookmarks: 0, setlists: 0, left: 0 };
+  const out = { matched: 0, bookmarks: 0, setlists: 0, left: 0, pens: 0 };
   if (!pend || !pend.files) return out;
   const byFile = new Map(), byNorm = new Map();
   for (const r of Object.values(pend.files)) {
@@ -166,6 +193,7 @@ export async function applyForScorePending(scores = null) {
     Object.assign(s, toMeta(r)); await saveScore(s); out.matched++;
     const have = new Set([...state.bookmarks.values()].filter(b => b.scoreId === s.id).map(b => b.title));
     for (const b of r.bookmarks || []) if (!have.has(b.title)) { const p = Math.min(b.page, s.pageCount || b.page); await saveBookmark({ id: uid('b_'), scoreId: s.id, title: b.title, start: p, end: p }); out.bookmarks++; }
+    out.pens += await layPens(s, r.pens || []);
     delete pend.files[r.file];
   }
   // Setlists once some of their scores are here; earlier they'd be all placeholders
