@@ -4,7 +4,7 @@
 //   1. If the file is a zip → unpack every PDF (keeping folders) and read any plist/xml/csv inside for metadata.
 //   2. If it's a plist → mine it for {filename → metadata} records and setlists, apply to the library.
 //   3. Otherwise → carve embedded PDFs straight out of the bytes.
-import { state, saveScore, newScore, saveBookmark, uid, setSetting, putFile, getAnnotations, putAnnotations } from './db.js';
+import { state, saveScore, newScore, saveBookmark, uid, setSetting, putFile, getAnnotations, putAnnotations, db } from './db.js';
 import { ensurePages } from './pdf.js';
 import { addPdf, unzip, parseCSV, importCsvMetadata } from './importer.js';
 import { cleanPath, joinPath, titleFromFilename, toast } from './util.js';
@@ -16,12 +16,13 @@ const isBplist = b => td.decode(b.slice(0, 8)) === 'bplist00';
 const isXml = b => /^\s*<(\?xml|!DOCTYPE|plist|forScore)/i.test(td.decode(b.slice(0, 200)));
 
 export async function importForScoreFile(file, destPath = '', ui = null) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
   const base = titleFromFilename(file.name);
   const result = { added: 0, scores: [], meta: 0 };
   const log = (m, c) => ui && ui.log(m, c);
 
-  if (td.decode(bytes.slice(0, 12)) === '<--4SBV02-->') return importBackupV2(bytes, file.name, log, result);
+  // forScore backups and archives are read record by record from the file: an archive can be several hundred MB
+  if (BACKUP_MAGIC.test(td.decode(await readRange(file, 0, 12)))) return importBackupV2(file, file.name, log, result, ui);
+  const bytes = new Uint8Array(await file.arrayBuffer());
 
   if (isZip(bytes)) {
     const files = await unzip(bytes);
@@ -88,10 +89,26 @@ export async function importForScoreFile(file, destPath = '', ui = null) {
   return result;
 }
 
-// forScore's own backup (Tools › Backup; automatic backups too): "<--4SBV02-->", then records of
+// forScore's own backup (Tools › Backup; automatic backups too): "<--4SBV02-->" or "<--4SBV03-->", then records of
 // [16-byte decimal name length][16-byte decimal size][name][payload], to the end of the file. The first record is the
 // library: gzip of a plist keyed "<file>|<field>", "<file>|<page>|<field>" and "&SET;<setlist>" (items {FilePath,
-// Title}). The others are pen layers named "<file>|<page>.png". There are no PDFs in it.
+// Title}). The others are pen layers named "<file>|<page>.png". An archive (V03 seen) also holds the PDFs, named
+// "{%DOCUMENTS_DIR%}/<file>.pdf", gzipped.
+const BACKUP_MAGIC = /^<--4SBV0\d-->$/;
+const readRange = async (file, a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer());
+// The record list of a backup file: names and where each payload sits, without reading the payloads
+export async function list4sb(file) {
+  const recs = [], n = file.size; let i = 12;
+  while (i + 32 <= n) {
+    const h = await readRange(file, i, i + 32);
+    const nl = parseInt(td.decode(h.subarray(0, 16)).trim(), 10), sz = parseInt(td.decode(h.subarray(16, 32)).trim(), 10);
+    if (!(nl >= 0 && nl < 4096 && sz >= 0)) break;
+    const start = i + 32 + nl; if (start + sz > n) break;
+    // Archives name files "{%DOCUMENTS_DIR%}/<file>.pdf" (pen layers too); the library refers to them as "<file>.pdf"
+    recs.push({ name: td.decode(await readRange(file, i + 32, start)).replace(/^\{%[A-Z_]+%\}\//, ''), start, size: sz }); i = start + sz;
+  }
+  return recs;
+}
 export function read4sbV2(bytes) {
   const num = (a, b) => parseInt(td.decode(bytes.slice(a, b)).trim(), 10);
   const recs = []; let i = 12;
@@ -109,10 +126,12 @@ export function normName(s) {
     .replace(/\.pdf$/, '').replace(/(\s*\(\d+\)|\s+copy(\s+\d+)?|\s+\d)$/, '')
     .replace(/[^a-z0-9]+/g, ' ').trim();
 }
-async function importBackupV2(bytes, fname, log, result) {
-  const recs = read4sbV2(bytes);
+async function importBackupV2(file, fname, log, result, ui = null) {
+  const recs = await list4sb(file);
+  // One payload at a time, ungzipped (forScore gzips some twice); null if it isn't gzip data
+  const payload = async r => { let d = await readRange(file, r.start, r.start + r.size); try { while (d[0] === 0x1f && d[1] === 0x8b) d = window.fflate.gunzipSync(d); } catch { return null; } return d; };
   let lib;
-  try { lib = parseAnyPlist(window.fflate.gunzipSync(recs[0].data)) || {}; }
+  try { if (!recs.length) throw new Error('no records'); lib = parseAnyPlist(window.fflate.gunzipSync(await readRange(file, recs[0].start, recs[0].start + recs[0].size))) || {}; }
   catch (e) { log(`${fname}: the library inside this forScore backup is not readable (${e.message}).`, 'err'); return result; }
   const files = {}, setlists = [];
   for (const [k, v] of Object.entries(lib)) {
@@ -123,20 +142,25 @@ async function importBackupV2(bytes, fname, log, result) {
     else if (['title', 'bpm', 'composer', 'composers', 'genre', 'genres', 'tags', 'key', 'rating', 'difficulty'].includes(parts[1])) r[parts[1].replace(/^(composer|genre)$/, '$1s')] = v instanceof Date ? v.toISOString() : v;
   }
   // An archive (Tools › Backup › + › Archive) also carries the PDFs themselves
-  let added = 0;
-  for (const r of recs.slice(1)) {
-    if (!/\.pdf$/i.test(r.name) || r.name.includes('|')) continue;
-    let d = r.data; try { while (d[0] === 0x1f && d[1] === 0x8b) d = window.fflate.gunzipSync(d); } catch { continue; }
+  // A file already in Standlight under the same name was imported before (re-importing an archive adds nothing new).
+  // Identical PDFs under different names stay separate scores, as they were in forScore, each with its own details.
+  let added = 0, already = 0;
+  const have = new Set([...state.scores.values()].filter(s => !s.deletedAt && s.filename).map(s => s.filename.toLowerCase()));
+  const pdfRecs = recs.slice(1).filter(r => /\.pdf$/i.test(r.name) && !r.name.includes('|'));
+  for (const [k, r] of pdfRecs.entries()) {
+    if (ui?.cancelled) break;
+    ui && ui.set(k + 1, pdfRecs.length, `forScore archive: PDF ${k + 1} of ${pdfRecs.length}`);
+    const d = await payload(r); if (!d) continue;
     if (td.decode(d.slice(0, 5)) !== '%PDF-') continue;
-    try { const a = await addPdf(d, { name: r.name.split('/').pop(), path: 'forScore' }); if (!a.duplicate) { added++; result.added++; result.scores.push(a.score); } }
+    const name = r.name.split('/').pop(); if (have.has(name.toLowerCase())) { already++; continue; }
+    try { const a = await addPdf(d, { name, path: 'forScore', dedupe: false }); if (!a.duplicate) { added++; result.added++; result.scores.push(a.score); } }
     catch (e) { log(`${r.name}: ${e.message}`, 'err'); }
   }
   // Pen layers: "<file>|<page>.png", gzipped (twice in the backups seen), page counted from 1
   const pens = {}; let penCount = 0;
   for (const r of recs.slice(1)) {
     const m = /^(.*\.pdf)\|(\d+)\.png$/i.exec(r.name); if (!m) continue;
-    let d = r.data; try { while (d[0] === 0x1f && d[1] === 0x8b) d = window.fflate.gunzipSync(d); } catch { continue; }
-    if (d[0] !== 0x89 || d[1] !== 0x50) continue;
+    const d = await payload(r); if (!d || d[0] !== 0x89 || d[1] !== 0x50) continue;
     (pens[m[1]] ||= []).push({ page: parseInt(m[2]), f: await putFile(new Blob([d], { type: 'image/png' }), `${m[1]} p${m[2]} markings.png`) }); penCount++;
   }
   const total = Object.keys(files).length;
@@ -146,6 +170,7 @@ async function importBackupV2(bytes, fname, log, result) {
   const r = await applyForScorePending();
   const s = [`forScore backup: ${total} scores and ${setlists.length} setlists listed`];
   if (added) s.push(`${added} PDFs added from the archive`);
+  if (already) s.push(`${already} PDFs from it already in Standlight`);
   s.push(`details applied to ${r.matched} scores` + (r.bookmarks ? ` (${r.bookmarks} bookmarks)` : '') + (r.pens ? `, pen markings on ${r.pens} pages` : ''));
   if (r.setlists) s.push(`${r.setlists} setlists added`);
   if (r.left) s.push(`${r.left} of its scores not in Standlight yet; their details apply when those PDFs are imported`);
@@ -166,6 +191,8 @@ async function layPens(s, pens) {
   for (const p of pens) {
     const e = s.pages.find(x => x.src === p.page - 1); if (!e) continue;
     const rec = await getAnnotations(s.id, e.uid);
+    // A page that already has its forScore layer (the same backup imported again) keeps it; the new copy isn't needed
+    if (rec.items.some(it => it.t === 'img' && it.l === 'forScore' && it.f !== p.f)) { await db.del('files', p.f); continue; }
     if (!rec.items.some(it => it.t === 'img' && it.f === p.f)) { rec.items.unshift({ t: 'img', f: p.f, x1: 0, y1: 0, x2: 1, y2: 1, l: 'forScore' }); await putAnnotations(rec); }
     (s.markingFiles ||= []).includes(p.f) || s.markingFiles.push(p.f); n++;
   }
@@ -200,7 +227,7 @@ export async function applyForScorePending(scores = null) {
   if (out.matched && !pend.setlistsDone) {
     const findMatch = it => { const n = normName(it.path.split('/').pop()) || normName(it.title); return [...state.scores.values()].find(s => !s.deletedAt && (normName((s.filename || '').split('/').pop()) === n || normName(s.title) === n)); };
     for (const sl of pend.setlists) for (const it of sl.items) { const m = findMatch(it); if (m) { it.path = m.filename || it.path; it.title = m.title; } }
-    await applySetlists(pend.setlists, null); out.setlists = pend.setlists.length; pend.setlistsDone = true;
+    out.setlists = await applySetlists(pend.setlists, null); pend.setlistsDone = true;
   }
   out.left = Object.keys(pend.files).length;
   await setSetting('forScorePending', out.left ? pend : null);
@@ -403,8 +430,11 @@ async function applySetlists(setlists, log) {
       (tl && live.find(s => s.title.toLowerCase() === tl)) ||
       live.find(s => s.title.toLowerCase() === titleFromFilename(fn));
   };
+  let made = 0;
   for (const sl of setlists) {
-    const nsl = await newSetlist(sl.title || 'forScore Setlist', 'forScore');
+    // Already here from an earlier import of the same backup
+    if ([...state.setlists.values()].some(x => !x.deletedAt && x.folder === 'forScore' && x.title === (sl.title || 'forScore Setlist'))) continue;
+    const nsl = await newSetlist(sl.title || 'forScore Setlist', 'forScore'); made++;
     const items = [];
     for (const it of sl.items) {
       if (it.kind === 'placeholder') { items.push({ type: 'placeholder', title: it.title }); continue; }
@@ -421,4 +451,5 @@ async function applySetlists(setlists, log) {
     await addToSetlist(nsl, items);
     log && log(`Setlist “${nsl.title}”: ${items.length} items`);
   }
+  return made;
 }
