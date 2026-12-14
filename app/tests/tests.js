@@ -2132,6 +2132,10 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
   const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 3);
   await Vw.openScore(sc.id); await until(() => Vw.V.chrome === true, 2000); await sleep(150);
   const st = Vw.V.stage, W = innerWidth, H = innerHeight;
+  // Diagnostics for an intermittent CI failure: every change to V.chrome, with when and from where
+  const t0 = performance.now(), sets = []; let chromeVal = Vw.V.chrome;
+  Object.defineProperty(Vw.V, 'chrome', { configurable: true, enumerable: true, get: () => chromeVal, set: v => { chromeVal = v; sets.push(`${v}@${Math.round(performance.now() - t0)}ms ${(new Error().stack || '').split('\n').slice(2, 4).map(l => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+/, '')).join(' < ')}`); } });
+  const why = () => ` [sets: ${sets.join(' | ') || 'none'}; mode=${Vw.V.mode} zoom=${Vw.V.zoom} perform=${Vw.V.perform} lock=${state.settings.stageLock} zones=${state.settings.tapZones} annotating=${Vw.V.annotating} sheet=${!!document.querySelector('.sheet-wrap')} score=${Vw.V.score?.id === sc.id} ${W}x${H}]`;
   const tap = async (x, y, drift = 0) => {
     const o = { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true };
     st.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: x, clientY: y }));
@@ -2140,7 +2144,7 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
   };
   // just after opening the controls show; a tap hides them, and the automatic tuck-away later must not undo a tap
   // hiding waits 260 ms for a possible second tap; on a busy machine that timer can run late, so wait for the state
-  await tap(W / 2, H / 2); await until(() => Vw.V.chrome === false, 2000); eq(Vw.V.chrome, false, 'controls hidden'); await sleep(200); // past the 300 ms double-tap window
+  await tap(W / 2, H / 2); await until(() => Vw.V.chrome === false, 2000); eq(Vw.V.chrome, false, 'controls hidden' + (Vw.V.chrome ? why() : '')); await sleep(200); // past the 300 ms double-tap window
   await tap(W / 2, H / 2, 12); eq(Vw.V.chrome, true, 'a tap with 12 pt of drift shows them, without waiting');
   await sleep(1500); eq(Vw.V.chrome, true, 'still showing after the time the controls tuck away on their own');
   await sleep(100);
@@ -2150,6 +2154,7 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
   eq(Vw.V.chrome, true, 'and the middle tap right after it showed the controls instead of opening Display Options');
   assert(!document.querySelector('.sheet-wrap'), 'no Display Options sheet');
   Vw.closeViewer(); await sleep(200);
+  delete Vw.V.chrome; Vw.V.chrome = chromeVal;
 });
 test('Import: one new score opens straight away; several show the summary with an Open button for the first', async () => {
   const Vw = await import('../js/viewer.js');
