@@ -1,5 +1,5 @@
 // Standlight service worker: app shell cached for full offline use; updates in background.
-const VERSION = 'sl-v103';
+const VERSION = 'sl-v104';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/pdf-lib.min.js', 'vendor/fflate.min.js', 'vendor/osmd.min.js', 'demo-kit/minuet-in-g-concert.musicxml', 'demo-kit/clementi-sonatina-op36-1.pdf', 'demo-kit/arban-first-studies-fischer-1893.pdf', 'demo-kit/arban-first-studies.pdf',
   ...['app', 'db', 'util', 'pdf', 'model', 'library', 'viewer', 'annotate', 'annotate-draw', 'tools', 'importer', 'forscore', 'export', 'pages', 'links', 'backup', 'hubs', 'drive', 'discover', 'dashboard', 'settings', 'midi', 'takes', 'journal', 'demo', 'spots', 'dupes', 'sync', 'musicxml', 'tour', 'notes', 'find', 'format', 'boot-guard', 'cloudhubs', 'facegesture', 'faceturn'].map(m => `js/${m}.js`)];
@@ -17,7 +17,9 @@ self.addEventListener('fetch', e => {
   }
   // network-first (fresh code when online), cache fallback when offline or slow (>4s)
   e.respondWith(caches.open(VERSION).then(async c => {
-    const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    // Stored without the query: a sign-in return (?code=…) must not end up in the cache
+    const key = u.search ? u.origin + u.pathname : e.request;
+    const net = fetch(e.request).then(r => { if (r.ok) c.put(key, r.clone()); return r; });
     const slow = new Promise(res => setTimeout(res, 4000));
     try {
       const r = await Promise.race([net, slow.then(() => c.match(e.request, { ignoreSearch: true }).then(h => h || net))]);

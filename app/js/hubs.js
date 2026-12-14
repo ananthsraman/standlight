@@ -32,6 +32,8 @@ export async function renderHubs(content, top) {
     btn('Create hub from a folder…', () => L.pickFolder('Folder to share as a hub', f => publishHubFlow(f)), { icon: 'export' }));
 }
 
+// Names that are object internals in JavaScript; a hub item or setlist entry with one of these is ignored
+const RESERVED = /^(__proto__|constructor|prototype)$/;
 function hubFolder(hb) { return joinPath(HUB_ROOT, hb.folderName || hb.name); }
 
 export async function renderHub(content, top, r) {
@@ -94,8 +96,9 @@ async function remoteListing(hb, interactive = false) {
   const base = new URL(hb.url, location.href);
   return {
     notes: typeof m.notes === 'string' ? m.notes.slice(0, 2000) : '',
-    setlists: Array.isArray(m.setlists) ? m.setlists.filter(x => x && typeof x === 'object') : [],
-    items: (Array.isArray(m.items) ? m.items : []).filter(it => it && typeof it.file === 'string' && it.file.length < 500).map(it => ({ key: it.file, path: cleanPath(it.path ?? it.file.split('/').slice(0, -1).join('/')), title: it.title, file: it.file, version: it.version || it.sha || it.updated || '', meta: it, fetch: async () => { const r = await fetch(new URL(it.url || encodeURI(it.file), base), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + it.file); return r.arrayBuffer(); } })),
+    setlists: Array.isArray(m.setlists) ? m.setlists.filter(x => x && typeof x === 'object' && typeof x.title === 'string' && x.title.trim()).slice(0, 200)
+      .map(x => ({ title: x.title.slice(0, 200), items: (Array.isArray(x.items) ? x.items : []).filter(r => typeof r === 'string' && !RESERVED.test(r)).slice(0, 2000) })) : [],
+    items: (Array.isArray(m.items) ? m.items : []).filter(it => it && typeof it.file === 'string' && it.file.length < 500 && !RESERVED.test(it.file)).map(it => ({ key: it.file, path: cleanPath(it.path ?? it.file.split('/').slice(0, -1).join('/')), title: it.title, file: it.file, version: it.version || it.sha || it.updated || '', meta: it, fetch: async () => { const r = await fetch(new URL(it.url || encodeURI(it.file), base), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + it.file); return r.arrayBuffer(); } })),
   };
 }
 
@@ -106,12 +109,13 @@ export async function syncHub(hb, verbose = false, isNew = false) {
     hb.folderName = hb.folderName || hb.name.replace(/\//g, '-');
     hb.notes = remote.notes;
     hb.items = hb.items || {};
+    const own = k => Object.hasOwn(hb.items, k) ? hb.items[k] : undefined;
     const seen = new Set();
     let added = 0, updated = 0, removed = 0, i = 0;
     for (const it of remote.items) {
       i++; ui && ui.set(i, remote.items.length, it.title || it.file);
       seen.add(it.key);
-      const local = hb.items[it.key];
+      const local = own(it.key);
       const score = local && state.scores.get(local.scoreId);
       const path = joinPath(hubFolder(hb), it.path);
       // hub.json comes from someone else: only accept plain text / numbers of sane length
@@ -153,7 +157,7 @@ export async function syncHub(hb, verbose = false, isNew = false) {
     for (const rs of remote.setlists || []) {
       let sl = Array.from(state.setlists.values()).find(s => s.hubId === hb.id && s.hubTitle === rs.title);
       if (!sl) sl = { id: uid('l_'), title: rs.title, folder: joinPath(HUB_ROOT, hb.folderName), hubId: hb.id, hubTitle: rs.title, items: [], createdAt: Date.now() };
-      sl.items = (rs.items || []).map(ref => { const loc = hb.items[ref]; return loc ? { type: 'score', id: loc.scoreId } : { type: 'placeholder', title: baseName(ref).replace(/\.pdf$/i, '') }; });
+      sl.items = (rs.items || []).map(ref => { const loc = own(ref); return loc ? { type: 'score', id: loc.scoreId } : { type: 'placeholder', title: baseName(ref).replace(/\.pdf$/i, '') }; });
       await saveSetlist(sl);
     }
     hb.lastSync = Date.now(); hb.error = '';
