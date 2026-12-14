@@ -537,8 +537,12 @@ export function penRecorder(e) {
   // A stored event's coalesced points aren't usable once the browser has delivered it, so copy them now
   const copy = ev => { const co = ev.getCoalescedEvents ? ev.getCoalescedEvents().map(pt) : []; return { ...pt(ev), getCoalescedEvents: () => co }; };
   const r = { early: [], up: null, live: null };
+  // The page under the Pencil and where it was on screen at touch-down
+  const hit = $$('.pageslot', V.layer).find(s => { if (s.style.clipPath) return false; const b = s.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; });
+  r.at = hit ? { uid: hit._entry?.uid, rect: hit.getBoundingClientRect() } : null;
   const onMv = ev => { if (ev.pointerId !== pid) return; if (r.live) r.live.move(ev); else r.early.push(copy(ev)); };
-  const onEnd = ev => { if (ev.pointerId !== pid) return; if (r.live) { r.done(); r.live.end(ev); } else r.up = copy(ev); };
+  // The lift ends this stroke's recording: a next stroke can reuse the same pointer id
+  const onEnd = ev => { if (ev.pointerId !== pid) return; r.done(); if (r.live) r.live.end(ev); else r.up = copy(ev); };
   r.done = () => { removeEventListener('pointermove', onMv, true); removeEventListener('pointerup', onEnd, true); removeEventListener('pointercancel', onEnd, true); };
   addEventListener('pointermove', onMv, true); addEventListener('pointerup', onEnd, true); addEventListener('pointercancel', onEnd, true);
   return r;
@@ -550,8 +554,10 @@ function setupGestures() {
   // A fingertip on glass drifts several points during a tap; only a pen or mouse is that still
   const slop = e => e.pointerType === 'touch' ? 18 : 8;
   st.addEventListener('pointerdown', e => {
+    // A Pencil touch also goes to the pen tools while they are opening (annotating, but no drawing overlay yet)
+    const opening = V.annotating && !V.stage.querySelector('.anno-input');
+    if (e.pointerType === 'pen' && (opening || !V.annotating && state.settings.pencilAnnotates !== false && !stageLocked())) { const rec = penRecorder(e); import('./annotate.js').then(a => a.penStart(e, rec), err => { rec.done(); throw err; }); return; }
     if (V.annotating) return;
-    if (e.pointerType === 'pen' && state.settings.pencilAnnotates !== false && !stageLocked()) { const rec = penRecorder(e); import('./annotate.js').then(a => a.penStart(e, rec), err => { rec.done(); throw err; }); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now(), sy: V.scrollY, px: V.panX, py: V.panY }; moved = false; clearTimeout(V._lpT); if (stageLocked()) V._lpT = setTimeout(() => { if (!moved && start) { start = null; unlockStage(); } }, 700); }
     if (pts.size === 2 && !stageLocked()) {

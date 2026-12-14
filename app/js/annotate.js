@@ -20,7 +20,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sav
 window.addEventListener('pagehide', () => { if (saveQ.size) flushNow(); });
 function persist(rec) { saveQ.set(rec.key, rec); flush(); }
 
-export async function startAnnotating() {
+// Opening the tools takes a moment (settings, a redraw). While it runs the reader already counts as annotating,
+// but the drawing overlay isn't there yet: a Pencil stroke in that gap waits for it (see penStart).
+let starting = null;
+export function startAnnotating() {
+  if (!starting) starting = openTools().finally(() => { starting = null; });
+  return starting;
+}
+async function openTools() {
   registerCustomStamps(state.settings.customStamps);
   V.annotating = true;
   if (!state.settings.presets) await setSetting('presets', DEFAULT_PRESETS);
@@ -42,19 +49,20 @@ export async function startAnnotating() {
 // A Pencil touching the page in the reader starts annotating, and that same stroke is drawn.
 // Until the Pencil lifts, its moves are followed wherever the browser sends them (the page underneath
 // received the touch-down), including moves made while the toolbar was opening.
-let penStarting = false;
 export async function penStart(e, rec = penRecorder(e)) {
-  if (V.annotating || penStarting) { rec.done(); return; }
-  // Opening the toolbar moves the page out of its way, so this first stroke is measured against
-  // where the page was when the Pencil touched it: the ink lands on the notes the user wrote on.
-  const s0 = slotAt(e.clientX, e.clientY);
-  if (!s0) { rec.done(); return; }
-  const start = { uid: s0._entry?.uid, rect: s0.getBoundingClientRect() };
-  penStarting = true;
+  // This stroke touched down before the drawing overlay was there (penRecorder is only used then), so it is drawn
+  // from here even if the tools have opened since. It is measured against where its page was at that moment:
+  // opening the toolbar moves the page, and the ink should land on the notes the user wrote on.
+  const start = rec.at;
+  if (!start) { rec.done(); return; }
+  const fresh = !V.annotating;
   try {
-    if (!['ink', 'hl', 'white', 'erase', 'shape'].includes(A.tool)) A.tool = 'ink';
-    await startAnnotating(); updateChrome();
-  } catch (err) { rec.done(); throw err; } finally { penStarting = false; }
+    if (fresh && !['ink', 'hl', 'white', 'erase', 'shape'].includes(A.tool)) A.tool = 'ink';
+    // A stroke that lands while the tools are still opening (a quick dot, then writing straight away) waits for them
+    if (fresh || starting) await startAnnotating();
+    if (fresh) updateChrome();
+  } catch (err) { rec.done(); throw err; }
+  if (!V.annotating) { rec.done(); return; }
   onDown(e, start);
   for (const m of rec.early) onMove(m);
   // After the stroke begins, moves sent to the overlay reach its own listener; others are passed on here
