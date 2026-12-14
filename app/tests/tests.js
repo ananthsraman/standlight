@@ -514,6 +514,19 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
   eq(rec3.items.length, before3 + 2, 'the dot and the stroke after it are both drawn: ' + rec3.items.slice(-3).map(it => `${it.p.length / 3}pts y=${it.p[1].toFixed(3)}`).join(', '));
   assert(rec3.items[rec3.items.length - 1].p.length / 3 >= 3, 'the second stroke keeps its moves');
   await Vw.toggleAnnotate(); await sleep(300);
+  // If the pen tools fail to open, a message says the stroke was not drawn, and the reader stays as it was
+  const ss = Object.getOwnPropertyDescriptor(state.settings, 'customStamps');
+  Object.defineProperty(state.settings, 'customStamps', { configurable: true, get() { throw new Error('test: tools fail'); } });
+  const quiet = ev => ev.preventDefault(); addEventListener('unhandledrejection', quiet);
+  try {
+    pe('pointerdown', cx, cy + 180, Vw.V.stage); pe('pointerup', cx, cy + 180, Vw.V.stage);
+    const msg = () => [...document.querySelectorAll('.toast')].some(t => /pen tools did not open/.test(t.textContent));
+    assert(await until(msg, 2000), 'a message says the pen tools did not open');
+    assert(!Vw.V.annotating && !document.querySelector('.anno-input'), 'the reader is not left half in annotating');
+  } finally {
+    delete state.settings.customStamps; if (ss) Object.defineProperty(state.settings, 'customStamps', ss);
+    await sleep(50); removeEventListener('unhandledrejection', quiet);
+  }
   // Stage Lock: a Pencil touch doesn't open the tools
   await D.setSetting('stageLock', true);
   pe('pointerdown', cx, cy, Vw.V.stage); pe('pointerup', cx, cy, Vw.V.stage); await sleep(500);
