@@ -2121,6 +2121,27 @@ test('Import: one new score opens straight away; several show the summary with a
   b.click(); await until(() => Vw.V.open, 3000); eq(Vw.V.score?.title, 'First Of Two', 'the button opens the first');
   await Vw.closeViewer(); await sleep(200);
 });
+test('Security: a hub item named __proto__ cannot make later items overwrite an existing hub score; odd setlists are dropped', async () => {
+  const H = await import('../js/hubs.js');
+  const pdfA = await makePdf(1, 'Hub A'), pdfB = await makePdf(2, 'Hub B'), pdfP = await makePdf(1, 'Proto');
+  const files = { 'a.pdf': pdfA, 'b.pdf': pdfB, '__proto__': pdfP };
+  let listing = { items: [{ file: 'a.pdf', title: 'Hub A', version: '1' }] };
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => { const s = String(u); if (s.endsWith('/hub.json')) return new Response(JSON.stringify(listing)); for (const [k, v] of Object.entries(files)) if (s.endsWith('/' + encodeURI(k)) || s.endsWith('/' + k)) return new Response(new Blob([v])); return realFetch(u, o); };
+  try {
+    const hb = { id: D.uid('h_'), url: 'https://hub.test/x/hub.json', kind: 'url', name: 'Proto Hub', items: {}, lastSync: 0, auto: false, createdAt: Date.now() };
+    await H.syncHub(hb);
+    const idA = hb.items['a.pdf'].scoreId, fileA = state.scores.get(idA).fileId;
+    listing = { items: [{ file: 'a.pdf', title: 'Hub A', version: '1' }, { file: '__proto__', title: 'x', version: '9' }, { file: 'b.pdf', title: 'Hub B', version: '1' }],
+      setlists: [{ title: { evil: 1 }, items: ['a.pdf'] }, { title: 'Real', items: ['a.pdf', '__proto__', 7] }] };
+    await H.syncHub(hb);
+    eq(state.scores.get(idA).fileId, fileA, 'Hub A keeps its own file');
+    assert(hb.items['b.pdf'] && hb.items['b.pdf'].scoreId !== idA, 'Hub B became its own score');
+    eq(Object.getPrototypeOf(hb.items), Object.prototype, 'the item map is unchanged underneath');
+    const sls = [...state.setlists.values()].filter(x => x.hubId === hb.id);
+    eq(sls.map(x => x.title), ['Real'], 'only the setlist with a text title'); eq(sls[0].items.length, 1, 'with only its text entries');
+  } finally { window.fetch = realFetch; }
+});
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
   const G = await import('../js/facegesture.js');
