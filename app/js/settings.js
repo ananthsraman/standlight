@@ -2,14 +2,22 @@
 import { state, setSetting, DEFAULT_SETTINGS, storageEstimate, requestPersistence, db } from './db.js';
 import { h, icon, btn, toast, APP_VERSION, checkForUpdate, fmtBytes, fmtAgo, isIOS, isStandalone, confirmDlg, sheet } from './util.js';
 
-const toggle = (key, label, sub) => {
-  const inp = h('input', { type: 'checkbox', class: 'switch', checked: !!state.settings[key], onchange: e => setSetting(key, e.target.checked) });
-  return h('label', { class: 'gi' }, h('div', { class: 'grow' }, h('div', {}, label), sub ? h('div', { class: 'small muted' }, sub) : null), inp);
+// Screen readers hear a setting's short label as its name and the explanation as its description, not all of it as the name
+let fid = 0;
+const named = (key, label, sub) => {
+  const id = `set-${key}-${++fid}`;
+  return { text: h('div', { class: 'grow' }, h('div', { id: id + '-l' }, label), sub ? h('div', { class: 'small muted', id: id + '-d' }, sub) : null),
+    aria: { 'aria-labelledby': id + '-l', ...(sub ? { 'aria-describedby': id + '-d' } : {}) } };
 };
-const choice = (key, label, opts, sub, num = false) => h('label', { class: 'gi' }, h('div', { class: 'grow' }, h('div', {}, label), sub ? h('div', { class: 'small muted' }, sub) : null),
-  h('select', { style: { width: 'auto' }, onchange: e => setSetting(key, num ? +e.target.value : e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: state.settings[key] === v }, l))));
-const text = (key, label, sub, ph = '') => h('label', { class: 'gi', style: { flexWrap: 'wrap' } }, h('div', { class: 'grow' }, h('div', {}, label), sub ? h('div', { class: 'small muted' }, sub) : null),
-  h('input', { value: state.settings[key] || '', placeholder: ph, style: { maxWidth: '360px' }, autocapitalize: 'off', autocorrect: 'off', spellcheck: false, onchange: e => setSetting(key, e.target.value.trim()) }));
+const toggle = (key, label, sub) => {
+  const n = named(key, label, sub);
+  const inp = h('input', { type: 'checkbox', class: 'switch', role: 'switch', ...n.aria, checked: !!state.settings[key], onchange: e => setSetting(key, e.target.checked) });
+  return h('label', { class: 'gi' }, n.text, inp);
+};
+const choice = (key, label, opts, sub, num = false) => { const n = named(key, label, sub); return h('label', { class: 'gi' }, n.text,
+  h('select', { style: { width: 'auto' }, ...n.aria, onchange: e => setSetting(key, num ? +e.target.value : e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: state.settings[key] === v }, l)))); };
+const text = (key, label, sub, ph = '') => { const n = named(key, label, sub); return h('label', { class: 'gi', style: { flexWrap: 'wrap' } }, n.text,
+  h('input', { value: state.settings[key] || '', placeholder: ph, style: { maxWidth: '360px' }, ...n.aria, autocapitalize: 'off', autocorrect: 'off', spellcheck: false, onchange: e => setSetting(key, e.target.value.trim()) })); };
 
 export async function renderSettings(content, top) {
   const L = await import('./library.js');

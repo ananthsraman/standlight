@@ -2268,6 +2268,23 @@ test('Accessibility: progress sheets expose a progress bar and announce the fini
   eq(live.textContent, 'Imported 4 scores');
   ui.close();
 });
+test('Accessibility: each setting is named by its short label, described by its explanation; on/off options are switches', async () => {
+  const A = await import('../js/app.js'); A.go({ name: 'settings' }); await sleep(400);
+  const sw = [...document.querySelectorAll('input.switch')];
+  assert(sw.length > 5, 'switches present: ' + sw.length);
+  const ref = (el, a) => (el.getAttribute(a) || '').split(' ').map(id => document.getElementById(id)?.textContent || '').join(' ').trim();
+  const pa = sw.find(i => ref(i, 'aria-labelledby') === 'Apple Pencil starts annotating');
+  assert(pa, 'the Pencil switch is named by its label alone');
+  eq(pa.getAttribute('role'), 'switch');
+  assert(/opens the pen tools/.test(ref(pa, 'aria-describedby')), 'its explanation is the description');
+  for (const el of document.querySelectorAll('.gi input, .gi select')) {
+    if (!el.hasAttribute('aria-labelledby')) continue;
+    assert(ref(el, 'aria-labelledby').length > 0, 'every labelledby points at text');
+    if (el.hasAttribute('aria-describedby')) assert(ref(el, 'aria-describedby').length > 0, 'every describedby points at text');
+  }
+  const ids = [...document.querySelectorAll('[id^="set-"]')].map(e => e.id); eq(new Set(ids).size, ids.length, 'ids are unique');
+  A.go({ name: 'home' }); await sleep(200);
+});
 test('Accessibility: menu items that can be on or off say whether they are checked', async () => {
   const anchor = document.body.appendChild(document.createElement('button'));
   U.menu(anchor, [{ label: 'On thing', checked: true, fn() { } }, { label: 'Off thing', checked: false, fn() { } }, '-', { label: 'Plain action', fn() { } }]);
