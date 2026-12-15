@@ -1840,7 +1840,7 @@ test('Reader Library menu: no empty divider or "Recent" title when nothing else 
   eq(m.querySelectorAll('.sep').length, 0, 'no divider'); eq(m.querySelector('.popmenu-title').textContent, 'Library', 'titled Library');
   closeSheets(); await Vw.closeViewer(); await D.setSetting('recent', keep || []);
 });
-test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around)', async () => {
+test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); what is behind them is inert', async () => {
   const sh = U.sheet('Focus test', U.h('div', {}, U.h('button', { id: 'ft-a' }, 'A'), U.h('button', { id: 'ft-b' }, 'B')));
   await sleep(60);
   eq(sh.panel.getAttribute('role'), 'dialog'); eq(sh.panel.getAttribute('aria-modal'), 'true');
@@ -1851,6 +1851,25 @@ test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around)', as
   eq(document.activeElement.textContent, 'Done', 'Tab from the last control goes to the first (Done, in the header)');
   tab(true); eq(document.activeElement.id, 'ft-b', 'Shift-Tab from the first goes to the last');
   sh.close(); await sleep(250);
+  // what is behind a sheet is inert (VoiceOver and Tab stay in the sheet); messages stay live; all of it comes back
+  const app = document.getElementById('app'), opener = U.h('button', { id: 'ft-open' }, 'Open');
+  app.append(opener); opener.focus();
+  const s1 = U.sheet('Behind test 1', U.h('p', {}, 'one')); U.toast('Still read out', 800);
+  assert(app.inert, 'the library behind a sheet is inert'); assert(!s1.wrap.inert, 'the sheet itself is not');
+  assert(!document.getElementById('toasts').inert, 'pop-up messages are still read out');
+  const s2 = U.sheet('Behind test 2', U.h('p', {}, 'two'));
+  assert(s1.wrap.inert && !s2.wrap.inert, 'a sheet under another sheet is inert');
+  s2.close(); assert(!s1.wrap.inert, 'closing the top sheet frees the one below'); assert(app.inert, 'the library stays inert under it');
+  s1.close(); assert(!app.inert, 'the library is usable again'); eq(document.querySelectorAll('[data-sheet-inert]').length, 0, 'nothing left marked');
+  eq(document.activeElement, opener, 'focus goes back to the button that opened it');
+  opener.remove(); await sleep(250);
+  // over the reader: the library stays inert after the sheet closes, the reader does not
+  const sc = await addScore(1, 'Inert.pdf'); await Vw.openScore(sc.id, { page: 0 }); await sleep(300);
+  const s3 = U.sheet('Over the reader', U.h('p', {}, 'three'));
+  assert(document.getElementById('viewer').inert, 'the reader behind a sheet is inert');
+  s3.close(); await sleep(250);
+  assert(!document.getElementById('viewer').inert, 'the reader is usable again'); assert(app.inert, 'the library stays inert behind the reader');
+  await Vw.closeViewer(); await sleep(150); assert(!app.inert, 'and is usable once the score closes');
 });
 test('Keyboard in sheets over the reader: Escape from a search box closes the top sheet properly; Enter opens a row', async () => {
   const a = await addScore(2, 'Keys.pdf');

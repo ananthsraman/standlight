@@ -174,10 +174,12 @@ export function sheet(title, content, opts = {}) {
   const close = () => {
     wrap.classList.add('closing');
     setTimeout(() => wrap.remove(), 180);
+    // Off the stack first, and the page behind made usable again, so focus can go back to it
+    const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
+    syncInert();
     // Hand focus back to whatever opened the sheet, unless something else has already taken it (e.g. a next sheet)
     const a = document.activeElement;
     if (opener && opener !== document.body && opener.isConnected && (!a || a === document.body || panel.contains(a))) opener.focus({ preventScroll: true });
-    const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
     opts.onClose && opts.onClose();
   };
   const head = h('div', { class: 'sheet-head' },
@@ -202,9 +204,24 @@ export function sheet(title, content, opts = {}) {
   document.body.append(wrap);
   // Move focus into the sheet, unless the caller already put it somewhere inside (e.g. a search box)
   requestAnimationFrame(() => { if (wrap.isConnected && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); });
-  const api = { close, body, panel, head };
+  const api = { close, body, panel, head, wrap };
   stack.push(api);
+  syncInert();
   return api;
+}
+// While a sheet is open, everything behind it (the library, the reader, a sheet underneath, open tool panels) is
+// inert, so VoiceOver swipes and Tab stay in the sheet. Pop-up messages and menus stay reachable. Only what this
+// set inert is released again; the library stays inert while the reader is open (viewer.js).
+function syncInert() {
+  for (const el of document.querySelectorAll('[data-sheet-inert]')) {
+    el.removeAttribute('data-sheet-inert');
+    if (!(el.id === 'app' && document.getElementById('viewer'))) el.inert = false;
+  }
+  const top = stack[stack.length - 1]?.wrap; if (!top) return;
+  for (const el of document.body.children) {
+    if (el === top || el.inert || el.id === 'toasts' || el.matches('script, .popmenu, .menu-shade')) continue;
+    el.inert = true; el.setAttribute('data-sheet-inert', '');
+  }
 }
 export function closeTopSheet() { const s = stack[stack.length - 1]; if (s) { s.close(); return true; } return false; }
 
