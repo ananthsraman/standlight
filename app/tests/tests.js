@@ -1772,11 +1772,15 @@ test('Turning a page: the default fade keeps the page still (no shake); slide mo
     f(); await sleep(60);
     // whether the outgoing page was put underneath the new one, seen in the DOM itself: on a slow machine no frame
     // may be drawn in the 190 ms it stays, so the frame samples alone can miss it
-    let under = false;
-    const mo = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('pageslot-old')) under = true; });
+    let under = false, away = 0;
+    const mo = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('pageslot-old')) {
+      under = true; // and how far its animation takes it (frame samples can miss a 220 ms slide on a slow machine)
+      for (const a of n.getAnimations()) for (const k of a.effect.getKeyframes()) away = Math.max(away, Math.abs(parseFloat((/translateX\((-?[\d.]+)px\)/.exec(k.transform || '') || [])[1]) || 0));
+    } });
     mo.observe(document.querySelector('#viewer'), { childList: true, subtree: true });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await sleep(500); on = false; mo.disconnect(); out.under = under; await Vw.closeViewer(); return out;
+    // the turn itself, however long the next page takes to draw on a slow machine, then the animation's end
+    await until(() => under, 3000); await sleep(400); on = false; mo.disconnect(); out.under = under; out.away = away; await Vw.closeViewer(); return out;
   };
   const fade = await sample('fade');
   const xs = new Set(fade.map(o => Math.round(o.x))), ys = new Set(fade.map(o => Math.round(o.y)));
@@ -1785,7 +1789,7 @@ test('Turning a page: the default fade keeps the page still (no shake); slide mo
   assert(fade.under, 'the outgoing page stays underneath during the fade (no white flash)');
   eq(fade[fade.length - 1].old, 0, 'and is gone afterwards');
   const slide = await sample('slide');
-  const maxShift = Math.max(...slide.map(o => Math.abs(o.x - slide[0].x)));
+  const maxShift = Math.max(slide.away, ...slide.map(o => Math.abs(o.x - slide[0].x)));
   assert(maxShift > innerWidth * 0.3, 'slide moves the page a long way, not a 40px nudge: ' + Math.round(maxShift));
   eq(Math.round(slide[slide.length - 1].x), Math.round(slide[0].x), 'and ends where it started');
   await D.setSetting('turnAnimation', 'fade'); await D.setSetting('twoUp', 'auto');
@@ -1840,9 +1844,9 @@ test('Reader Library menu: no empty divider or "Recent" title when nothing else 
   eq(m.querySelectorAll('.sep').length, 0, 'no divider'); eq(m.querySelector('.popmenu-title').textContent, 'Library', 'titled Library');
   closeSheets(); await Vw.closeViewer(); await D.setSetting('recent', keep || []);
 });
-test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around)', async () => {
+test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); what is behind them is inert', async () => {
   const sh = U.sheet('Focus test', U.h('div', {}, U.h('button', { id: 'ft-a' }, 'A'), U.h('button', { id: 'ft-b' }, 'B')));
-  await sleep(60);
+  await until(() => sh.panel.contains(document.activeElement), 2000); // focus moves on the next frame
   eq(sh.panel.getAttribute('role'), 'dialog'); eq(sh.panel.getAttribute('aria-modal'), 'true');
   eq(document.getElementById(sh.panel.getAttribute('aria-labelledby')).textContent, 'Focus test', 'labelled by its title');
   assert(sh.panel.contains(document.activeElement), 'focus moved into the sheet');
@@ -1851,6 +1855,25 @@ test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around)', as
   eq(document.activeElement.textContent, 'Done', 'Tab from the last control goes to the first (Done, in the header)');
   tab(true); eq(document.activeElement.id, 'ft-b', 'Shift-Tab from the first goes to the last');
   sh.close(); await sleep(250);
+  // what is behind a sheet is inert (VoiceOver and Tab stay in the sheet); messages stay live; all of it comes back
+  const app = document.getElementById('app'), opener = U.h('button', { id: 'ft-open' }, 'Open');
+  app.append(opener); opener.focus();
+  const s1 = U.sheet('Behind test 1', U.h('p', {}, 'one')); U.toast('Still read out', 800);
+  assert(app.inert, 'the library behind a sheet is inert'); assert(!s1.wrap.inert, 'the sheet itself is not');
+  assert(!document.getElementById('toasts').inert, 'pop-up messages are still read out');
+  const s2 = U.sheet('Behind test 2', U.h('p', {}, 'two'));
+  assert(s1.wrap.inert && !s2.wrap.inert, 'a sheet under another sheet is inert');
+  s2.close(); assert(!s1.wrap.inert, 'closing the top sheet frees the one below'); assert(app.inert, 'the library stays inert under it');
+  s1.close(); assert(!app.inert, 'the library is usable again'); eq(document.querySelectorAll('[data-sheet-inert]').length, 0, 'nothing left marked');
+  eq(document.activeElement, opener, 'focus goes back to the button that opened it');
+  opener.remove(); await sleep(250);
+  // over the reader: the library stays inert after the sheet closes, the reader does not
+  const sc = await addScore(1, 'Inert.pdf'); await Vw.openScore(sc.id, { page: 0 }); await sleep(300);
+  const s3 = U.sheet('Over the reader', U.h('p', {}, 'three'));
+  assert(document.getElementById('viewer').inert, 'the reader behind a sheet is inert');
+  s3.close(); await sleep(250);
+  assert(!document.getElementById('viewer').inert, 'the reader is usable again'); assert(app.inert, 'the library stays inert behind the reader');
+  await Vw.closeViewer(); await sleep(150); assert(!app.inert, 'and is usable once the score closes');
 });
 test('Keyboard in sheets over the reader: Escape from a search box closes the top sheet properly; Enter opens a row', async () => {
   const a = await addScore(2, 'Keys.pdf');
