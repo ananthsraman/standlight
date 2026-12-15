@@ -199,9 +199,9 @@ function updateMetroUI() {
   const sel = (k, opts) => h('select', { style: { width: 'auto' }, onchange: e => set(k, isNaN(+e.target.value) ? e.target.value : +e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: M[k] == v }, l)));
   root.replaceChildren(
     h('div', { class: 'row gap' },
-      btn('−', () => set('bpm', clamp(M.bpm - 1, 20, 400)), { class: 'sm' }), btn('−5', () => set('bpm', clamp(M.bpm - 5, 20, 400)), { class: 'sm' }),
+      btn('−', () => set('bpm', clamp(M.bpm - 1, 20, 400)), { class: 'sm', label: 'Slower by 1' }), btn('−5', () => set('bpm', clamp(M.bpm - 5, 20, 400)), { class: 'sm', label: 'Slower by 5' }),
       h('div', { class: 'grow' }, bpmEl, nameEl),
-      btn('+5', () => set('bpm', clamp(M.bpm + 5, 20, 400)), { class: 'sm' }), btn('+', () => set('bpm', clamp(M.bpm + 1, 20, 400)), { class: 'sm' })),
+      btn('+5', () => set('bpm', clamp(M.bpm + 5, 20, 400)), { class: 'sm', label: 'Faster by 5' }), btn('+', () => set('bpm', clamp(M.bpm + 1, 20, 400)), { class: 'sm', label: 'Faster by 1' })),
     slider, beats, h('div', { class: 'center tiny muted', id: 'm-barcount' }, M.running ? 'running' : ''),
     h('div', { class: 'row gap', style: { justifyContent: 'center', margin: '8px 0' } },
       btn(M.running ? 'Stop' : 'Start', () => M.running ? stopMetronome() : startMetronome(), { class: 'primary', icon: M.running ? 'stop' : 'play' }),

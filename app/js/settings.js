@@ -146,7 +146,7 @@ function pedalSetup() {
   const keys = structuredClone(state.settings.pedalKeys);
   let listening = null;
   const lists = {};
-  const render = () => { for (const w of ['next', 'prev']) lists[w].replaceChildren(...keys[w].map((k, i) => h('span', { class: 'chip' }, k === ' ' ? 'Space' : k, h('button', { class: 'x', onclick: () => { keys[w].splice(i, 1); render(); } }, '×')))); };
+  const render = () => { for (const w of ['next', 'prev']) lists[w].replaceChildren(...keys[w].map((k, i) => h('span', { class: 'chip' }, k === ' ' ? 'Space' : k, h('button', { class: 'x', 'aria-label': 'Remove ' + (k === ' ' ? 'Space' : k), onclick: () => { keys[w].splice(i, 1); render(); } }, '×')))); };
   const listen = w => { listening = w; status.textContent = `Press the pedal (or key) for “${w === 'next' ? 'Next page' : 'Previous page'}”…`; };
   const status = h('div', { class: 'small muted' }, 'Most page-turn pedals (AirTurn, PageFlip, Donner, iRig BlueTurn) send arrow keys or Page Up/Down and work out of the box. If yours does something else, tap “Learn” and press it.');
   const onKey = e => { if (!listening) return; e.preventDefault(); e.stopPropagation(); if (!keys[listening].includes(e.key)) keys[listening].push(e.key); status.textContent = `Added “${e.key === ' ' ? 'Space' : e.key}”.`; listening = null; render(); };

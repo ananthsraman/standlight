@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Buttons that show only a sign have spoken names: the × that removes a chip (tags, folders, related scores, pedal keys) or a scanned page, or closes the "Jumped by link" banner (such as "Remove page 2", instead of "multiplication sign"), and the metronome and practice-spot − and + tempo buttons ("Slower by 1", "Faster by 5").
 - Menus: VoiceOver treats the lines between groups as separators and reads a menu's title once, as its name.
 - The library's Grid/List buttons, the setlist sort (A–Z, Recent, Fresh) and the metronome's Hear/See/Both and Left/Both/Right buttons tell VoiceOver which one is chosen, and each row has a name.
 - Display Options: VoiceOver says which button in each row is chosen (Page fit, Tap zones, Animation…) and names each row; Stage Lock and the other on/off options are switches with a short name and the explanation as a hint.
