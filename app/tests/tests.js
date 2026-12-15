@@ -1114,6 +1114,8 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
     : !!(/[\p{L}\p{N}]/u.test(el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '') || el.querySelector('img[alt]:not([alt=""])'));
   const bad = [];
   const scan = where => { for (const el of document.querySelectorAll('button, [role=button], input:not([type=hidden]), select, textarea')) if (el.offsetParent !== null && !named(el)) bad.push(where + ': ' + el.outerHTML.slice(0, 90));
+    // every picture has alt text; a thumbnail beside its title has an empty one, so VoiceOver skips it
+    for (const im of document.querySelectorAll('img')) if (im.offsetParent !== null && !im.hasAttribute('alt')) bad.push(where + ': picture without alt ' + im.outerHTML.slice(0, 60));
     // a row of choice buttons is a named group, and each button says whether it is the chosen one (not only by colour)
     for (const g of document.querySelectorAll('.seg')) { if (g.offsetParent === null) continue;
       if (g.getAttribute('role') !== 'group' || !g.getAttribute('aria-label')) bad.push(where + ': unnamed choice row ' + g.outerHTML.slice(0, 90));
@@ -1129,9 +1131,10 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   const symOnly = [];
   for (const f of ['annotate', 'annotate-draw', 'app', 'backup', 'boot-guard', 'cloudhubs', 'dashboard', 'db', 'demo', 'discover', 'drive', 'dupes', 'export', 'facegesture', 'faceturn', 'find', 'format', 'forscore', 'hubs', 'importer', 'journal', 'library', 'links', 'midi', 'model', 'musicxml', 'notes', 'pages', 'pdf', 'settings', 'spots', 'sync', 'takes', 'tools', 'tour', 'util', 'viewer']) {
     const src = await (await fetch(`../js/${f}.js`)).text();
-    src.split('\n').forEach((ln, i) => { if (/[(,]\s*'[×✕−+]'\s*[),]/.test(ln) && !/aria-label|label: '/.test(ln)) symOnly.push(`${f}.js:${i + 1}`); });
+    src.split('\n').forEach((ln, i) => { if (/[(,]\s*'[×✕−+]'\s*[),]/.test(ln) && !/aria-label|label: '/.test(ln)) symOnly.push(`${f}.js:${i + 1}`);
+      for (const m of ln.matchAll(/h\('img', \{[^}]*\}/g)) if (!/\balt:/.test(m[0])) symOnly.push(`${f}.js:${i + 1} picture without alt`); });
   }
-  eq(symOnly, [], 'buttons named only by a sign');
+  eq(symOnly, [], 'sign-only buttons without a name, pictures without alt');
   // every built-in stamp has a readable name, not its internal id
   const raw = AD.STAMPS.filter(st => { const n = AD.stampName(st); return !n || (n === st.id && /[a-z][A-Z]|^[a-z]+\d|_/.test(st.id)); }).map(st => st.id);
   eq(raw, [], 'stamps without a spoken name');

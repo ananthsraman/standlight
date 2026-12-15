@@ -56,7 +56,7 @@ export function duplicatesSheet() {
   const body = h('div', {});
   const draw = () => {
     const { exact, similar } = findDuplicates();
-    const row = s => h('div', { class: 'lrow' }, s.thumb ? h('img', { class: 'mini', src: s.thumb }) : icon('music', 18),
+    const row = s => h('div', { class: 'lrow' }, s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : icon('music', 18),
       h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, `${s.path || 'Files'} · ${s.pageCount} pp · ${s.openedAt ? 'played ' + fmtAgo(s.openedAt) : 'never opened'}`)));
     body.replaceChildren(
       !exact.length && !similar.length ? h('p', { class: 'muted' }, 'No duplicates found.') : null,
