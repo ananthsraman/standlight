@@ -1116,11 +1116,16 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   const scan = where => { for (const el of document.querySelectorAll('button, [role=button], input:not([type=hidden]), select, textarea')) if (el.offsetParent !== null && !named(el)) bad.push(where + ': ' + el.outerHTML.slice(0, 90));
     // every picture has alt text; a thumbnail beside its title has an empty one, so VoiceOver skips it
     for (const im of document.querySelectorAll('img')) if (im.offsetParent !== null && !im.hasAttribute('alt')) bad.push(where + ': picture without alt ' + im.outerHTML.slice(0, 60));
+    // the highlighted sidebar item is the current page for VoiceOver too, and only that one
+    for (const it of document.querySelectorAll('#sidebar .sb-item')) if ((it.getAttribute('aria-current') === 'page') !== it.classList.contains('active')) bad.push(where + ': sidebar current page not marked ' + it.textContent.slice(0, 30));
     // a row of choice buttons is a named group, and each button says whether it is the chosen one (not only by colour)
     for (const g of document.querySelectorAll('.seg')) { if (g.offsetParent === null) continue;
       if (g.getAttribute('role') !== 'group' || !g.getAttribute('aria-label')) bad.push(where + ': unnamed choice row ' + g.outerHTML.slice(0, 90));
       for (const b of g.querySelectorAll('button')) if (b.getAttribute('aria-pressed') !== String(b.classList.contains('on'))) bad.push(where + ': choice without its state ' + b.outerHTML.slice(0, 90)); } };
   for (const r of [{ name: 'home' }, { name: 'folder', path: 'Demo Tour' }, { name: 'setlists' }, { name: 'dashboard' }, { name: 'backup' }, { name: 'settings' }, { name: 'imslp' }, { name: 'hubs' }]) { A.go(r); await sleep(300); scan(r.name); }
+  A.go({ name: 'setlists' }); await sleep(300);
+  eq([...document.querySelectorAll('#sidebar [aria-current=page]')].map(e => e.textContent.trim().replace(/\d+$/, '')), ['All Setlists'], 'the sidebar says which page is open');
+  eq(document.getElementById('sidebar').getAttribute('aria-label'), 'Library', 'the sidebar is named'); A.go({ name: 'home' }); await sleep(200);
   const sc = state.scores.get(state.settings.lessonDemo.etude);
   await V.openScore(sc.id, { page: 7 }); await sleep(800); document.querySelector('#viewer')?.classList.remove('chrome-hidden'); scan('reader');
   for (const t of ['metronome', 'tuner', 'drone', 'piano']) { T.openTool(t, { score: sc }); await sleep(300); scan(t); T.closePanel(t); }

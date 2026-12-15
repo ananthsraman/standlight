@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- The sidebar tells VoiceOver which page is open ("current page"), not only by its highlight, and is named "Library".
 - While a sheet is open (Settings, Import, a confirmation…), VoiceOver and the Tab key stay in it; before, swiping could move into the library or the score behind it. Pop-up messages are still read out.
 - VoiceOver skips the small score thumbnails beside a title (Home, Dashboard, setlists, pickers, duplicates), instead of announcing an unlabelled image; pages in Scan Pages are read as "Page 1", "Page 2"….
 - Buttons that show only a sign have spoken names: the × that removes a chip (tags, folders, related scores, pedal keys) or a scanned page, or closes the "Jumped by link" banner (such as "Remove page 2", instead of "multiplication sign"), and the metronome and practice-spot − and + tempo buttons ("Slower by 1", "Faster by 5").
