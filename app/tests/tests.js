@@ -1348,8 +1348,8 @@ test('MIDI pedals turn pages: press not release, mapped only, guarded, learnable
 test('Takes: record the whole piece or a section, pages follow, star the best, compare', async () => {
   const K = await import('../js/takes.js'), Vw = await import('../js/viewer.js');
   // a fake microphone: a tone from Web Audio, so MediaRecorder records real audio without a device or permission
-  const ctx = new AudioContext(), osc = ctx.createOscillator(), dest = ctx.createMediaStreamDestination(); osc.connect(dest); osc.start();
-  const realGUM = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => dest.stream;
+  const ctx = new AudioContext(), osc = ctx.createOscillator(); osc.start();
+  const realGUM = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { const d = ctx.createMediaStreamDestination(); osc.connect(d); return d.stream; }; // a fresh stream each time, as a real microphone gives (stopping a take ends its tracks)
   try {
     for (const [k, v] of [['halfPage', false], ['scrollMode', false], ['twoUp', 'never']]) await D.setSetting(k, v);
     const sc = await addScore(6, 'Takes.pdf');
@@ -1491,8 +1491,8 @@ test('Tour step dots have screen-reader labels and mark the current step', async
 
 test('Takes works by keyboard: focus starts in the panel and stays on Record/Stop while recording', async () => {
   const Tk = await import('../js/takes.js'), T = await import('../js/tools.js'), Vw = await import('../js/viewer.js');
-  const ctx = new AudioContext(), osc = ctx.createOscillator(), dest = ctx.createMediaStreamDestination(); osc.connect(dest); osc.start();
-  const realGUM = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => dest.stream;
+  const ctx = new AudioContext(), osc = ctx.createOscillator(); osc.start();
+  const realGUM = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { const d = ctx.createMediaStreamDestination(); osc.connect(d); return d.stream; }; // a fresh stream each time, as a real microphone gives (stopping a take ends its tracks)
   const sc = state.scores.get(S1.id); const before = (sc.audio || []).length;
   try {
     document.activeElement?.blur(); await Tk.openTakes(sc); await sleep(150);
