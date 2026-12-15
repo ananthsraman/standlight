@@ -1779,7 +1779,8 @@ test('Turning a page: the default fade keeps the page still (no shake); slide mo
     } });
     mo.observe(document.querySelector('#viewer'), { childList: true, subtree: true });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await sleep(500); on = false; mo.disconnect(); out.under = under; out.away = away; await Vw.closeViewer(); return out;
+    // the turn itself, however long the next page takes to draw on a slow machine, then the animation's end
+    await until(() => under, 3000); await sleep(400); on = false; mo.disconnect(); out.under = under; out.away = away; await Vw.closeViewer(); return out;
   };
   const fade = await sample('fade');
   const xs = new Set(fade.map(o => Math.round(o.x))), ys = new Set(fade.map(o => Math.round(o.y)));
