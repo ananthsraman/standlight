@@ -344,9 +344,11 @@ export async function importItems(items, destFolder = '', opts = {}) {
   // A single new score opens straight away; with several, the summary offers the first
   const openIt = s => import('./viewer.js').then(V => V.openScore(s.id));
   const canOpen = ui && opts.open !== false && !res.forScore && res.scores.length && !ui.cancelled;
-  if (canOpen && res.scores.length === 1 && !res.failed) { ui.close(); openIt(res.scores[0]); }
+  const opened = canOpen && res.scores.length === 1 && !res.failed;
+  if (opened) { ui.close(); openIt(res.scores[0]); }
   else ui ? ui.done(msg, canOpen ? { label: `Open “${res.scores[0].title}”`, fn: () => openIt(res.scores[0]) } : null) : null;
-  toast(msg);
+  // The progress sheet already announced the summary to screen readers
+  toast(msg, undefined, null, { quiet: !!ui && !opened });
   notify('scores');
   return res;
 }

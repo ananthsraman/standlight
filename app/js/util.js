@@ -139,14 +139,17 @@ export function btn(label, onclick, opts = {}) {
 }
 
 // ---------- Toast ----------
-export function toast(msg, ms = 2400, action) {
+export function toast(msg, ms = 2400, action, { quiet = false } = {}) {
   // Performance mode (locked reader): no pop-ups of any kind over the music. They come back once unlocked.
   if (document.querySelector('#viewer.perform.chrome-hidden')) return;
-  let host = $('#toasts');
-  if (!host) { host = h('div', { id: 'toasts' }); document.body.append(host); }
+  // The messages are read out by screen readers (a polite live region); quiet: already announced elsewhere
+  let host = $('#toasts'), fresh = false;
+  if (!host) { host = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); fresh = true; }
   const t = h('div', { class: 'toast' }, msg);
+  if (quiet) t.setAttribute('aria-hidden', 'true');
   if (action) t.append(h('button', { class: 'toast-act', onclick: () => { action.fn(); t.remove(); } }, action.label));
-  host.append(t);
+  // Safari can miss text added in the same moment as its live region, so the first message waits a moment
+  if (fresh) setTimeout(() => host.append(t), 60); else host.append(t);
   setTimeout(() => t.classList.add('out'), ms);
   setTimeout(() => t.remove(), ms + 400);
 }

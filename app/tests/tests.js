@@ -2268,6 +2268,23 @@ test('Accessibility: progress sheets expose a progress bar and announce the fini
   eq(live.textContent, 'Imported 4 scores');
   ui.close();
 });
+test('Accessibility: pop-up messages are read out by screen readers; the import summary is not read twice', async () => {
+  U.toast('Score not found'); await until(() => [...document.querySelectorAll('#toasts .toast')].some(t => t.textContent === 'Score not found'), 1000);
+  const host = document.querySelector('#toasts');
+  eq(host.getAttribute('role'), 'status'); eq(host.getAttribute('aria-live'), 'polite');
+  const plain = [...host.querySelectorAll('.toast')].find(t => t.textContent === 'Score not found');
+  assert(!plain.hasAttribute('aria-hidden'), 'an ordinary message is read');
+  U.toast('Already said', 1000, null, { quiet: true });
+  const q = [...host.querySelectorAll('.toast')].find(t => t.textContent === 'Already said');
+  eq(q && q.getAttribute('aria-hidden'), 'true', 'a quiet message is hidden from screen readers');
+  // an import with a progress sheet: the sheet's live region says the summary, the toast stays quiet
+  const f = async n => ({ file: new File([await makePdf(1, n)], n + '.pdf'), rel: '' });
+  await I.importItems([await f('Quiet Toast'), await f('Quiet Toast Two')], 'Tests/QuietToast', { dedupe: false });
+  const sum = [...host.querySelectorAll('.toast')].filter(t => /^Imported 2/.test(t.textContent)).pop();
+  assert(sum, 'summary toast shown');
+  eq(sum.getAttribute('aria-hidden'), 'true', 'the summary toast is not read a second time');
+  U.closeTopSheet(); await sleep(300);
+});
 
 // ---------------- Face-gesture page turns ----------------
 test('Face gestures: head turn follows a drifting resting position, and More sensitive needs a smaller turn without double turns', async () => {
