@@ -182,7 +182,7 @@ export async function scanFlow(dest = '') {
   const enhance = h('input', { type: 'checkbox', checked: true });
   const grid = h('div', { class: 'pm-grid' });
   const draw = () => grid.replaceChildren(...shots.map((f, i) => {
-    const img = h('img', { src: URL.createObjectURL(f), style: { width: '100%', height: '100%', objectFit: 'contain' } });
+    const img = h('img', { alt: `Page ${i + 1}`, src: URL.createObjectURL(f), style: { width: '100%', height: '100%', objectFit: 'contain' } });
     return h('div', { class: 'pm-page' }, img, h('div', { class: 'n' }, String(i + 1)),
       h('button', { class: 'btn sm', 'aria-label': `Remove page ${i + 1}`, style: { position: 'absolute', top: '4px', right: '4px' }, onclick: () => { shots.splice(i, 1); draw(); } }, '✕'));
   }));

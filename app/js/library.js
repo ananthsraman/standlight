@@ -107,7 +107,7 @@ export function scoreCard(s, ctx) {
 }
 export function scoreRow(s, ctx) {
   const row = h('div', { class: 'lrow', draggable: 'true', 'data-id': s.id },
-    s.thumb ? h('img', { class: 'mini', src: s.thumb, loading: 'lazy' }) : h('div', { class: 'mini' }),
+    s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb, loading: 'lazy' }) : h('div', { class: 'mini' }),
     h('div', { class: 'grow' },
       h('div', { class: 'ttl ellipsis' }, s.title, ' ', ...labelDots(s)),
       h('div', { class: 'sub ellipsis' }, subline(s) || '—', ctx.showPath && s.path ? '  ·  ' + s.path : '')),
@@ -632,7 +632,7 @@ function renderSetlist(content, top, r) {
       const row = h('div', { class: 'lrow', 'data-idx': idx },
         h('span', { class: 'handle' }, icon('menu', 20)),
         h('span', { class: 'muted small', style: { width: '22px' } }, String(idx + 1)),
-        thumb ? h('img', { class: 'mini', src: thumb }) : h('div', { class: 'mini', style: { display: 'grid', placeItems: 'center' } }, icon(it.type === 'placeholder' ? 'text' : it.type === 'folder' ? 'folder' : 'music', 16)),
+        thumb ? h('img', { alt: '', class: 'mini', src: thumb }) : h('div', { class: 'mini', style: { display: 'grid', placeItems: 'center' } }, icon(it.type === 'placeholder' ? 'text' : it.type === 'folder' ? 'folder' : 'music', 16)),
         h('div', { class: 'grow', onclick: () => onopen && onopen() }, h('div', { class: 'ttl ellipsis' }, label), h('div', { class: 'sub ellipsis' }, sub || '')),
         btn('Remove', async e => { e.stopPropagation(); sl.items.splice(idx, 1); await saveSetlist(sl); }, { icon: 'close', iconOnly: true, class: 'ghost' }));
       list.append(row);
@@ -705,7 +705,7 @@ function bookmarkList(bms) {
   return h('div', { class: 'list' }, bms.map(b => {
     const s = state.scores.get(b.scoreId);
     const el = h('div', { class: 'lrow', onclick: () => openScore(b.scoreId, { bookmark: b.id }) },
-      s?.thumb ? h('img', { class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
+      s?.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
       icon('bookmark', 18),
       h('div', { class: 'grow' }, h('div', { class: 'ttl ellipsis' }, b.title), h('div', { class: 'sub ellipsis' }, `${s?.title || '?'} · ${b.start === b.end ? 'p. ' + b.start : `pp. ${b.start}–${b.end}`}` + (b.path ? ' · ' + b.path : ''))),
       b.color ? h('span', { class: 'dot', style: { background: b.color } }) : null);
@@ -775,7 +775,7 @@ function renderTrash(content, top) {
   topbar(top, { title: 'Recently Deleted', actions: [items.length ? btn('Empty', async () => { if (await confirmDlg(`Permanently delete ${count(items.length, 'score')}? This cannot be undone.`, { ok: 'Delete Forever', danger: true })) { for (const s of items) await purgeScore(s); } }, { class: 'sm danger' }) : null] });
   content.replaceChildren(h('p', { class: 'muted small' }, 'Deleted scores stay here for 30 days.'),
     items.length ? h('div', { class: 'list' }, items.map(s => h('div', { class: 'lrow' },
-      s.thumb ? h('img', { class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
+      s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
       h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, `Deleted ${fmtAgo(s.deletedAt)} · from ${s.path || 'Files'}`)),
       btn('Restore', async () => { s.deletedAt = 0; await saveScore(s); toast('Restored'); }, { class: 'sm' }),
       btn('Delete', async () => { if (await confirmDlg(`Permanently delete “${s.title}”?`, { ok: 'Delete Forever', danger: true })) await purgeScore(s); }, { class: 'sm danger' })))) : empty('trash', 'Nothing here', ''));
@@ -857,7 +857,7 @@ function pickScores(onPick) {
   const q = h('input', { type: 'search', placeholder: 'Filter…' });
   const draw = () => list.replaceChildren(...M.sortScores(M.liveScores().filter(s => M.scoreMatches(s, q.value)), 'title').slice(0, 300).map(s => {
     const r = h('div', { class: 'lrow' + (chosen.has(s.id) ? ' selected' : ''), onclick: () => { chosen.has(s.id) ? chosen.delete(s.id) : chosen.add(s.id); r.classList.toggle('selected'); } },
-      s.thumb ? h('img', { class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, s.path || '')));
+      s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, s.path || '')));
     return r;
   }));
   q.addEventListener('input', debounce(draw, 100)); draw();
@@ -911,7 +911,7 @@ export function pickScore(title, onPick) {
   const list = h('div', { class: 'list', style: { marginTop: '10px', maxHeight: '55vh', overflow: 'auto' } });
   const draw = () => {
     const res = (q.value.trim() ? M.search(q.value).scores : M.sortScores(M.liveScores(), 'title')).slice(0, 60);
-    list.replaceChildren(...res.map(s => h('div', { class: 'lrow', onclick: () => { sh.close(); onPick(s.id); } }, s.thumb ? h('img', { class: 'mini', src: s.thumb }) : icon('music', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, [s.composers.join(', '), s.path].filter(Boolean).join(' · '))))));
+    list.replaceChildren(...res.map(s => h('div', { class: 'lrow', onclick: () => { sh.close(); onPick(s.id); } }, s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : icon('music', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, [s.composers.join(', '), s.path].filter(Boolean).join(' · '))))));
   };
   q.addEventListener('input', debounce(draw, 120)); draw();
   const sh = sheet(title, h('div', {}, q, list), { size: 'small' });
@@ -961,7 +961,7 @@ export function editScore(s, draft = null) {
   drawLabels();
   const body = h('div', { class: 'live-edit' },
     h('div', { class: 'row gap', style: { marginBottom: '14px', alignItems: 'flex-start' } },
-      s.thumb ? h('img', { src: s.thumb, style: { width: '84px', borderRadius: '6px', boxShadow: '0 1px 4px rgba(0,0,0,.3)' } }) : null,
+      s.thumb ? h('img', { alt: '', src: s.thumb, style: { width: '84px', borderRadius: '6px', boxShadow: '0 1px 4px rgba(0,0,0,.3)' } }) : null,
       h('div', { class: 'grow small muted' }, practiceLine, `${s.pageCount} pages · ${fmtBytes(s.size)} · added ${fmtAgo(s.addedAt)}` + (s.openedAt ? ` · played ${fmtAgo(s.openedAt)} (${s.playCount || 0}×)` : '') + sourceNote(s) + (s.hub ? ' · synced from a shared hub' : ''),
         h('div', { class: 'row gap wrap', style: { marginTop: '8px' } },
           btn('Open', () => { sh.close(); openScore(s.id); }, { class: 'sm', icon: 'book' }),
