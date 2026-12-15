@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- If the pen tools fail to open when an Apple Pencil touches the page, a message now says so ("The pen tools did not open, so that stroke was not drawn"); before, the stroke disappeared with no sign.
 - An Apple Pencil stroke made while the pen tools were still opening (a quick mark, then writing straight away) drew nothing. It now waits for the tools and is drawn.
 - The pen tools load in the background after a score opens, so the first Apple Pencil stroke opens them without waiting for a load.
 - A quick Apple Pencil stroke that opened the pen tools sometimes drew nothing (most often the first one after opening the app): the stroke could end before the pen tools had loaded. Its moves and lift are now recorded from the first touch.

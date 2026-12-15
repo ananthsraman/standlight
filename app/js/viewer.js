@@ -556,7 +556,7 @@ function setupGestures() {
   st.addEventListener('pointerdown', e => {
     // A Pencil touch also goes to the pen tools while they are opening (annotating, but no drawing overlay yet)
     const opening = V.annotating && !V.stage.querySelector('.anno-input');
-    if (e.pointerType === 'pen' && (opening || !V.annotating && state.settings.pencilAnnotates !== false && !stageLocked())) { const rec = penRecorder(e); import('./annotate.js').then(a => a.penStart(e, rec), err => { rec.done(); throw err; }); return; }
+    if (e.pointerType === 'pen' && (opening || !V.annotating && state.settings.pencilAnnotates !== false && !stageLocked())) { const rec = penRecorder(e); import('./annotate.js').then(a => a.penStart(e, rec)).catch(err => { rec.done(); toast('The pen tools did not open, so that stroke was not drawn'); throw err; }); return; }
     if (V.annotating) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now(), sy: V.scrollY, px: V.panX, py: V.panY }; moved = false; clearTimeout(V._lpT); if (stageLocked()) V._lpT = setTimeout(() => { if (!moved && start) { start = null; unlockStage(); } }, 700); }
