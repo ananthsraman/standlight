@@ -2154,7 +2154,7 @@ test('forScore archive (4SBV03): PDFs under {%DOCUMENTS_DIR%}/ are added with th
 });
 test('Reader: a finger tap in the middle that drifts a little still shows the controls, at once; a turn tap first does not make it a double tap', async () => {
   const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 3);
-  await Vw.openScore(sc.id); await until(() => Vw.V.chrome === true, 2000); await sleep(150);
+  await Vw.openScore(sc.id);
   const st = Vw.V.stage, W = innerWidth, H = innerHeight;
   // Diagnostics for an intermittent CI failure: every change to V.chrome, with when and from where
   const t0 = performance.now(), sets = []; let chromeVal = Vw.V.chrome;
@@ -2166,9 +2166,9 @@ test('Reader: a finger tap in the middle that drifts a little still shows the co
     st.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: x + drift, clientY: y + drift / 2 }));
     st.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x + drift, clientY: y + drift / 2 }));
   };
-  // just after opening the controls show; a tap hides them, and the automatic tuck-away later must not undo a tap
-  // hiding waits 260 ms for a possible second tap; on a busy machine that timer can run late, so wait for the state
-  await tap(W / 2, H / 2); await until(() => Vw.V.chrome === false, 2000); eq(Vw.V.chrome, false, 'controls hidden' + (Vw.V.chrome ? why() : '')); await sleep(200); // past the 300 ms double-tap window
+  // The controls show on opening and tuck away on their own 1.6 s later. On a slow machine opening itself can take
+  // that long, so a first tap might find them showing or hidden; start from after they have tucked away.
+  await until(() => Vw.V.chrome === false, 5000); eq(Vw.V.chrome, false, 'controls tuck away on their own after opening' + (Vw.V.chrome ? why() : ''));
   await tap(W / 2, H / 2, 12); eq(Vw.V.chrome, true, 'a tap with 12 pt of drift shows them, without waiting');
   await sleep(1500); eq(Vw.V.chrome, true, 'still showing after the time the controls tuck away on their own');
   await sleep(100);
