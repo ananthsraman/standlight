@@ -1770,14 +1770,19 @@ test('Turning a page: the default fade keeps the page still (no shake); slide mo
     const out = []; let on = true; const t0 = performance.now();
     const f = () => { const ps = document.querySelectorAll('#viewer .pageslot'), r = ps[0]?.getBoundingClientRect(); out.push({ t: performance.now() - t0, n: ps.length, x: r?.left, y: r?.top, old: document.querySelectorAll('#viewer .pageslot-old').length }); if (on) requestAnimationFrame(f); };
     f(); await sleep(60);
+    // whether the outgoing page was put underneath the new one, seen in the DOM itself: on a slow machine no frame
+    // may be drawn in the 190 ms it stays, so the frame samples alone can miss it
+    let under = false;
+    const mo = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('pageslot-old')) under = true; });
+    mo.observe(document.querySelector('#viewer'), { childList: true, subtree: true });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await sleep(500); on = false; await Vw.closeViewer(); return out;
+    await sleep(500); on = false; mo.disconnect(); out.under = under; await Vw.closeViewer(); return out;
   };
   const fade = await sample('fade');
   const xs = new Set(fade.map(o => Math.round(o.x))), ys = new Set(fade.map(o => Math.round(o.y)));
   eq(xs.size, 1, 'fade: the page never moves sideways'); eq(ys.size, 1, 'fade: or up and down');
   assert(fade.every(o => o.n === 1), 'only one page slot is ever visible to taps and markings');
-  assert(fade.some(o => o.old === 1), 'the outgoing page stays underneath during the fade (no white flash)');
+  assert(fade.under, 'the outgoing page stays underneath during the fade (no white flash)');
   eq(fade[fade.length - 1].old, 0, 'and is gone afterwards');
   const slide = await sample('slide');
   const maxShift = Math.max(...slide.map(o => Math.abs(o.x - slide[0].x)));
