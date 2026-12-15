@@ -1113,7 +1113,11 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
     ? !!(el.labels?.length || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || el.closest('label'))
     : !!((el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').trim() || el.querySelector('img[alt]:not([alt=""])'));
   const bad = [];
-  const scan = where => { for (const el of document.querySelectorAll('button, [role=button], input:not([type=hidden]), select, textarea')) if (el.offsetParent !== null && !named(el)) bad.push(where + ': ' + el.outerHTML.slice(0, 90)); };
+  const scan = where => { for (const el of document.querySelectorAll('button, [role=button], input:not([type=hidden]), select, textarea')) if (el.offsetParent !== null && !named(el)) bad.push(where + ': ' + el.outerHTML.slice(0, 90));
+    // a row of choice buttons is a named group, and each button says whether it is the chosen one (not only by colour)
+    for (const g of document.querySelectorAll('.seg')) { if (g.offsetParent === null) continue;
+      if (g.getAttribute('role') !== 'group' || !g.getAttribute('aria-label')) bad.push(where + ': unnamed choice row ' + g.outerHTML.slice(0, 90));
+      for (const b of g.querySelectorAll('button')) if (b.getAttribute('aria-pressed') !== String(b.classList.contains('on'))) bad.push(where + ': choice without its state ' + b.outerHTML.slice(0, 90)); } };
   for (const r of [{ name: 'home' }, { name: 'folder', path: 'Demo Tour' }, { name: 'setlists' }, { name: 'dashboard' }, { name: 'backup' }, { name: 'settings' }, { name: 'imslp' }, { name: 'hubs' }]) { A.go(r); await sleep(300); scan(r.name); }
   const sc = state.scores.get(state.settings.lessonDemo.etude);
   await V.openScore(sc.id, { page: 7 }); await sleep(800); document.querySelector('#viewer')?.classList.remove('chrome-hidden'); scan('reader');

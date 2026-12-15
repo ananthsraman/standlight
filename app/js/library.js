@@ -216,9 +216,9 @@ function collectionControls(onChange, { sortable = true } = {}) {
   const view = state.settings.libraryView;
   return h('div', { class: 'row gap' },
     sortable ? btn(SORTS.find(s => s[0] === state.settings.librarySort)?.[1] || 'Sort', e => menu(e.currentTarget, SORTS.map(([k, l]) => ({ label: l, checked: state.settings.librarySort === k, fn: () => setSetting('librarySort', k) }))), { icon: 'list', class: 'sm' }) : null,
-    h('div', { class: 'seg' },
-      h('button', { class: view === 'grid' ? 'on' : '', onclick: () => setSetting('libraryView', 'grid'), title: 'Grid' }, icon('grid', 18)),
-      h('button', { class: view === 'list' ? 'on' : '', onclick: () => setSetting('libraryView', 'list'), title: 'List' }, icon('list', 18))),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'View' },
+      h('button', { class: view === 'grid' ? 'on' : '', 'aria-pressed': String(view === 'grid'), onclick: () => setSetting('libraryView', 'grid'), title: 'Grid' }, icon('grid', 18)),
+      h('button', { class: view === 'list' ? 'on' : '', 'aria-pressed': String(view === 'list'), onclick: () => setSetting('libraryView', 'list'), title: 'List' }, icon('list', 18))),
     btn('Select', () => { sel.on = !sel.on; sel.ids.clear(); refreshSelection(); }, { class: 'sm', icon: 'check' }));
 }
 
@@ -561,7 +561,7 @@ function renderSetlists(content, top) {
   for (const s of sorted) { const k = s.folder || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
   content.replaceChildren(
     h('div', { class: 'toolbar2' }, h('span', { class: 'grow muted small' }, 'Setlists can hold scores, bookmarks, placeholders and live folders. Smart setlists fill themselves from rules.'),
-      h('div', { class: 'seg' }, ...[['title', 'A–Z'], ['recent', 'Recent'], ['fresh', 'Fresh']].map(([k, l]) => h('button', { class: sortBy === k ? 'on' : '', onclick: () => { localStorage.setItem('fs.slsort', k); rerender(); } }, l)))),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort setlists' }, ...[['title', 'A–Z'], ['recent', 'Recent'], ['fresh', 'Fresh']].map(([k, l]) => h('button', { class: sortBy === k ? 'on' : '', 'aria-pressed': String(sortBy === k), onclick: () => { localStorage.setItem('fs.slsort', k); rerender(); } }, l)))),
     all.length ? [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([folder, list]) => [folder ? h('div', { class: 'section-h' }, icon('folder', 16), folder) : null, h('div', { class: 'list' }, list.map(setlistRow))])
       : empty('setlist', 'No setlists yet', 'Group scores for a concert, lesson or audition.', btn('New Setlist', () => createSetlistFlow(), { class: 'primary' })));
 }
