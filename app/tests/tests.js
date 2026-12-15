@@ -2285,6 +2285,28 @@ test('Accessibility: each setting is named by its short label, described by its 
   const ids = [...document.querySelectorAll('[id^="set-"]')].map(e => e.id); eq(new Set(ids).size, ids.length, 'ids are unique');
   A.go({ name: 'home' }); await sleep(200);
 });
+test('Accessibility: Display Options say which choice is on, name each row, and its on/off options are switches', async () => {
+  const Vw = await import('../js/viewer.js'); const sc = [...state.scores.values()].find(x => !x.deletedAt && x.pageCount >= 2);
+  await Vw.openScore(sc.id); await sleep(300);
+  Vw.displayOptions(); await sleep(300);
+  const sh = [...document.querySelectorAll('.sheet')].pop();
+  const ref = (el, a) => (el.getAttribute(a) || '').split(' ').map(id => document.getElementById(id)?.textContent || '').join(' ').trim();
+  const tz = [...sh.querySelectorAll('.seg')].find(g => g.getAttribute('aria-label') === 'Tap zones');
+  assert(tz, 'the tap-zone buttons are named "Tap zones"');
+  const pressed = [...tz.querySelectorAll('button')].filter(b => b.getAttribute('aria-pressed') === 'true');
+  eq(pressed.length, 1, 'exactly one tap-zone choice is pressed'); assert(pressed[0].classList.contains('on'), 'and it is the one shown as chosen');
+  for (const g of sh.querySelectorAll('.seg')) assert(g.getAttribute('aria-label'), 'every row of buttons is named');
+  const sl = [...sh.querySelectorAll('input[type=checkbox]')].find(i => ref(i, 'aria-labelledby') === 'Stage lock');
+  assert(sl, 'Stage lock switch named by its label alone'); eq(sl.getAttribute('role'), 'switch');
+  assert(/press and hold/i.test(ref(sl, 'aria-describedby')), 'its explanation is the description');
+  // choosing another option keeps the names and moves the pressed state
+  const other = [...tz.querySelectorAll('button')].find(b => b.getAttribute('aria-pressed') === 'false'); const was = state.settings.tapZones;
+  other.click(); await sleep(300);
+  const tz2 = [...sh.querySelectorAll('.seg')].find(g => g.getAttribute('aria-label') === 'Tap zones');
+  assert(tz2, 'still named after a change'); eq(tz2.querySelector('[aria-pressed=true]').textContent, other.textContent, 'the new choice is pressed');
+  await D.setSetting('tapZones', was);
+  U.closeTopSheet(); await sleep(200); Vw.closeViewer(); await sleep(200);
+});
 test('Accessibility: menu items that can be on or off say whether they are checked', async () => {
   const anchor = document.body.appendChild(document.createElement('button'));
   U.menu(anchor, [{ label: 'On thing', checked: true, fn() { } }, { label: 'Off thing', checked: false, fn() { } }, '-', { label: 'Plain action', fn() { } }]);

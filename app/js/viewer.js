@@ -1102,10 +1102,16 @@ function toolsMenu(anchor) {
 // ---------- Display options ----------
 export function displayOptions() {
   const s = state.settings;
-  const set = async (k, v) => { await setSetting(k, v); clearRenderCache(); V.sizes.clear(); V.bottomBar._built = false; show(); draw(); };
+  const set = async (k, v) => { await setSetting(k, v); clearRenderCache(); V.sizes.clear(); V.bottomBar._built = false; show(); drawNamed(); };
   const body = h('div');
-  const seg = (k, opts) => h('div', { class: 'seg' }, opts.map(([v, l, ic]) => h('button', { class: s[k] === v ? 'on' : '', onclick: () => set(k, v) }, ic ? icon(ic, 16) : null, l)));
-  const tog = (k, label, sub) => h('label', { class: 'gi' }, h('div', { class: 'grow' }, label, sub ? h('div', { class: 'small muted' }, sub) : null), h('input', { type: 'checkbox', checked: !!s[k], onchange: e => set(k, e.target.checked) }));
+  // The chosen button says so to screen readers (not only by its colour); each row of buttons is named by its title after drawing
+  const seg = (k, opts) => h('div', { class: 'seg', role: 'group' }, opts.map(([v, l, ic]) => h('button', { class: s[k] === v ? 'on' : '', 'aria-pressed': String(s[k] === v), onclick: () => set(k, v) }, ic ? icon(ic, 16) : null, l)));
+  // An on/off row: a switch named by its short label, with the explanation as its description
+  let rid = 0;
+  const swRow = (label, sub, props) => { const id = `dopt-${++rid}`;
+    return h('label', { class: 'gi' }, h('div', { class: 'grow' }, h('span', { id: id + '-l' }, label), sub ? h('div', { class: 'small muted', id: id + '-d' }, sub) : null),
+      h('input', { type: 'checkbox', role: 'switch', 'aria-labelledby': id + '-l', ...(sub ? { 'aria-describedby': id + '-d' } : {}), ...props })); };
+  const tog = (k, label, sub) => swRow(label, sub, { checked: !!s[k], onchange: e => set(k, e.target.checked) });
   const draw = () => body.replaceChildren(
     h('div', { class: 'group-title' }, 'Layout'),
     h('div', { class: 'group' },
@@ -1122,12 +1128,13 @@ export function displayOptions() {
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Tap zones'), seg('tapZones', [['sides', 'Left / right'], ['thirds', 'Left / right+bottom']])),
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Animation'), seg('turnAnimation', [['none', 'None'], ['fade', 'Fade'], ['slide', 'Slide']])),
       tog('keepAwake', 'Keep screen awake'),
-      V.playlist ? h('label', { class: 'gi' }, h('div', { class: 'grow' }, 'Performance mode', h('div', { class: 'small muted' }, 'For this setlist: Stage Lock, screen kept awake, no messages or practice overlays, and the next piece shown on the last page.')),
-        h('input', { type: 'checkbox', class: 'switch', checked: !!V.perform, onchange: async e => { V.perform = e.target.checked; V.ctx.perform = V.perform; V.stageUnlocked = false; await setSetting('performanceMode', V.perform); if (V.perform) { wakeLock(true); import('./util.js').then(u => u.closeTopSheet()); setChrome(false); } show(); } })) : null,
-      h('label', { class: 'gi' }, h('div', { class: 'grow' }, 'Stage lock', h('div', { class: 'small muted' }, 'For performances: taps, swipes and pedals still turn pages, but menus, markings, zoom and accidental closing are locked. Press and hold the page to unlock.')),
-        h('input', { type: 'checkbox', class: 'switch', checked: !!s.stageLock, onchange: async e => { await setSetting('stageLock', e.target.checked); V.stageUnlocked = false; if (e.target.checked) { import('./util.js').then(u => u.closeTopSheet()); setChrome(false); toast('Stage lock on — press and hold to unlock', 2500); } } }))),
+      V.playlist ? swRow('Performance mode', 'For this setlist: Stage Lock, screen kept awake, no messages or practice overlays, and the next piece shown on the last page.',
+        { class: 'switch', checked: !!V.perform, onchange: async e => { V.perform = e.target.checked; V.ctx.perform = V.perform; V.stageUnlocked = false; await setSetting('performanceMode', V.perform); if (V.perform) { wakeLock(true); import('./util.js').then(u => u.closeTopSheet()); setChrome(false); } show(); } }) : null,
+      swRow('Stage lock', 'For performances: taps, swipes and pedals still turn pages, but menus, markings, zoom and accidental closing are locked. Press and hold the page to unlock.',
+        { class: 'switch', checked: !!s.stageLock, onchange: async e => { await setSetting('stageLock', e.target.checked); V.stageUnlocked = false; if (e.target.checked) { import('./util.js').then(u => u.closeTopSheet()); setChrome(false); toast('Stage lock on — press and hold to unlock', 2500); } } })),
     h('p', { class: 'small muted' }, 'Bluetooth page turners (AirTurn, PageFlip, Donner…) work out of the box in keyboard mode (arrow or page keys). Remap keys in Settings › Page Turning.'));
-  draw();
+  const drawNamed = () => { rid = 0; draw(); for (const g of body.querySelectorAll('.seg')) { const t = g.previousElementSibling?.classList.contains('grow') ? g.previousElementSibling.firstChild?.textContent : g.closest('.group')?.previousElementSibling?.textContent; if (t) g.setAttribute('aria-label', t); } };
+  drawNamed();
   sheet('Display Options', body, { size: 'small' });
 }
 
