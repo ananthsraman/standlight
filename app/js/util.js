@@ -237,10 +237,12 @@ export function promptDlg(title, { value = '', placeholder = '', ok = 'Save', mu
 export function menu(anchor, items, opts = {}) {
   closeMenus();
   const m = h('div', { class: 'popmenu' + (opts.class ? ' ' + opts.class : ''), role: 'menu', 'aria-label': opts.title || 'Menu', tabindex: '-1' });
-  if (opts.title) m.append(h('div', { class: 'popmenu-title' }, opts.title));
+  // The title is already the menu's name (aria-label), so screen readers skip the visible copy; lines between
+  // groups are separators, not unnamed text
+  if (opts.title) m.append(h('div', { class: 'popmenu-title', 'aria-hidden': 'true' }, opts.title));
   for (const it of items) {
     if (!it) continue;
-    if (it === '-') { m.append(h('div', { class: 'sep' })); continue; }
+    if (it === '-') { m.append(h('div', { class: 'sep', role: 'separator' })); continue; }
     const b = h('button', { class: 'popitem' + (it.danger ? ' danger' : '') + (it.checked ? ' checked' : ''), disabled: !!it.disabled, type: 'button',
       // An item that can be on or off says so to screen readers, not only with its check mark
       ...('checked' in it ? { role: 'menuitemcheckbox', 'aria-checked': String(!!it.checked) } : { role: 'menuitem' }) },

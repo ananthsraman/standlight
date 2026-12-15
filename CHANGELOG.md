@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Menus: VoiceOver treats the lines between groups as separators and reads a menu's title once, as its name.
 - The library's Grid/List buttons, the setlist sort (A–Z, Recent, Fresh) and the metronome's Hear/See/Both and Left/Both/Right buttons tell VoiceOver which one is chosen, and each row has a name.
 - Display Options: VoiceOver says which button in each row is chosen (Page fit, Tap zones, Animation…) and names each row; Stage Lock and the other on/off options are switches with a short name and the explanation as a hint.
 - Settings: VoiceOver reads each option's short name, then its explanation as a hint, instead of the whole paragraph as the name; on/off options are announced as switches.

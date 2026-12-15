@@ -2311,9 +2311,12 @@ test('Accessibility: Display Options say which choice is on, name each row, and 
   await D.setSetting('tapZones', was);
   U.closeTopSheet(); await sleep(200); Vw.closeViewer(); await sleep(200);
 });
-test('Accessibility: menu items that can be on or off say whether they are checked', async () => {
+test('Accessibility: menu items that can be on or off say whether they are checked; separators and the title are marked', async () => {
   const anchor = document.body.appendChild(document.createElement('button'));
-  U.menu(anchor, [{ label: 'On thing', checked: true, fn() { } }, { label: 'Off thing', checked: false, fn() { } }, '-', { label: 'Plain action', fn() { } }]);
+  U.menu(anchor, [{ label: 'On thing', checked: true, fn() { } }, { label: 'Off thing', checked: false, fn() { } }, '-', { label: 'Plain action', fn() { } }], { title: 'Things' });
+  const pm = document.querySelector('.popmenu');
+  eq(pm.getAttribute('aria-label'), 'Things'); eq(pm.querySelector('.popmenu-title').getAttribute('aria-hidden'), 'true', 'the title is not read twice');
+  eq(pm.querySelector('.sep').getAttribute('role'), 'separator', 'a line between groups is a separator');
   const items = [...document.querySelectorAll('.popmenu .popitem')];
   const by = t => items.find(b => b.textContent.includes(t));
   eq(by('On thing').getAttribute('role'), 'menuitemcheckbox'); eq(by('On thing').getAttribute('aria-checked'), 'true');
