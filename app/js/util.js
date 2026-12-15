@@ -241,7 +241,9 @@ export function menu(anchor, items, opts = {}) {
   for (const it of items) {
     if (!it) continue;
     if (it === '-') { m.append(h('div', { class: 'sep' })); continue; }
-    const b = h('button', { class: 'popitem' + (it.danger ? ' danger' : '') + (it.checked ? ' checked' : ''), disabled: !!it.disabled, type: 'button', role: 'menuitem' },
+    const b = h('button', { class: 'popitem' + (it.danger ? ' danger' : '') + (it.checked ? ' checked' : ''), disabled: !!it.disabled, type: 'button',
+      // An item that can be on or off says so to screen readers, not only with its check mark
+      ...('checked' in it ? { role: 'menuitemcheckbox', 'aria-checked': String(!!it.checked) } : { role: 'menuitem' }) },
       it.icon ? icon(it.icon, 18) : h('span', { class: 'ic-space' }), h('span', { class: 'grow' }, it.label),
       it.checked ? icon('check', 16) : null, it.hint ? h('span', { class: 'hint' }, it.hint) : null);
     b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); it.fn && it.fn(); });
