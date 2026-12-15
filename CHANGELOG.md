@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Menu choices that can be on or off (such as Stage Lock, sort order or Performance Mode) tell VoiceOver whether they are checked, not only with the check mark.
 - Short messages that pop up at the top (such as "Score not found" or "The pen tools did not open") are read out by VoiceOver. The import summary, which the progress sheet already reads out, is not read twice.
 - If the pen tools fail to open when an Apple Pencil touches the page, a message now says so ("The pen tools did not open, so that stroke was not drawn"); before, the stroke disappeared with no sign.
 - An Apple Pencil stroke made while the pen tools were still opening (a quick mark, then writing straight away) drew nothing. It now waits for the tools and is drawn.

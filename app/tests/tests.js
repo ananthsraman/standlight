@@ -2268,6 +2268,16 @@ test('Accessibility: progress sheets expose a progress bar and announce the fini
   eq(live.textContent, 'Imported 4 scores');
   ui.close();
 });
+test('Accessibility: menu items that can be on or off say whether they are checked', async () => {
+  const anchor = document.body.appendChild(document.createElement('button'));
+  U.menu(anchor, [{ label: 'On thing', checked: true, fn() { } }, { label: 'Off thing', checked: false, fn() { } }, '-', { label: 'Plain action', fn() { } }]);
+  const items = [...document.querySelectorAll('.popmenu .popitem')];
+  const by = t => items.find(b => b.textContent.includes(t));
+  eq(by('On thing').getAttribute('role'), 'menuitemcheckbox'); eq(by('On thing').getAttribute('aria-checked'), 'true');
+  eq(by('Off thing').getAttribute('role'), 'menuitemcheckbox'); eq(by('Off thing').getAttribute('aria-checked'), 'false');
+  eq(by('Plain action').getAttribute('role'), 'menuitem'); assert(!by('Plain action').hasAttribute('aria-checked'), 'a plain action has no checked state');
+  U.closeMenus(); anchor.remove();
+});
 test('Accessibility: pop-up messages are read out by screen readers; the import summary is not read twice', async () => {
   U.toast('Score not found'); await until(() => [...document.querySelectorAll('#toasts .toast')].some(t => t.textContent === 'Score not found'), 1000);
   const host = document.querySelector('#toasts');
