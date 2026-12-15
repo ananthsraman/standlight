@@ -1111,7 +1111,7 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   const A = await import('../js/app.js'), V = await import('../js/viewer.js'), T = await import('../js/tools.js'), AD = await import('../js/annotate-draw.js');
   const named = el => el.matches('input,select,textarea')
     ? !!(el.labels?.length || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || el.closest('label'))
-    : !!((el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').trim() || el.querySelector('img[alt]:not([alt=""])'));
+    : !!(/[\p{L}\p{N}]/u.test(el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '') || el.querySelector('img[alt]:not([alt=""])'));
   const bad = [];
   const scan = where => { for (const el of document.querySelectorAll('button, [role=button], input:not([type=hidden]), select, textarea')) if (el.offsetParent !== null && !named(el)) bad.push(where + ': ' + el.outerHTML.slice(0, 90));
     // a row of choice buttons is a named group, and each button says whether it is the chosen one (not only by colour)
@@ -1125,6 +1125,13 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   await V.toggleAnnotate(); await sleep(300); scan('pen toolbar'); (await import('../js/annotate.js')).stampPicker('Winds & Brass'); await sleep(300); scan('stamps');
   document.querySelectorAll('.sheet-wrap').forEach(e => e.remove()); await V.toggleAnnotate(); V.closeViewer(); await sleep(200);
   eq(bad, [], 'unnamed controls');
+  // small buttons that show only a sign (×, ✕, −, +) carry a spoken name, or VoiceOver reads 'multiplication sign' or 'minus'
+  const symOnly = [];
+  for (const f of ['annotate', 'annotate-draw', 'app', 'backup', 'boot-guard', 'cloudhubs', 'dashboard', 'db', 'demo', 'discover', 'drive', 'dupes', 'export', 'facegesture', 'faceturn', 'find', 'format', 'forscore', 'hubs', 'importer', 'journal', 'library', 'links', 'midi', 'model', 'musicxml', 'notes', 'pages', 'pdf', 'settings', 'spots', 'sync', 'takes', 'tools', 'tour', 'util', 'viewer']) {
+    const src = await (await fetch(`../js/${f}.js`)).text();
+    src.split('\n').forEach((ln, i) => { if (/[(,]\s*'[×✕−+]'\s*[),]/.test(ln) && !/aria-label|label: '/.test(ln)) symOnly.push(`${f}.js:${i + 1}`); });
+  }
+  eq(symOnly, [], 'buttons named only by a sign');
   // every built-in stamp has a readable name, not its internal id
   const raw = AD.STAMPS.filter(st => { const n = AD.stampName(st); return !n || (n === st.id && /[a-z][A-Z]|^[a-z]+\d|_/.test(st.id)); }).map(st => st.id);
   eq(raw, [], 'stamps without a spoken name');

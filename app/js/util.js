@@ -135,6 +135,8 @@ export function btn(label, onclick, opts = {}) {
   if (opts.icon) b.append(icon(opts.icon, opts.size || 20));
   if (label && typeof label === 'string' && !opts.iconOnly) b.append(h('span', {}, label));
   if (opts.iconOnly) { b.classList.add('icon-only'); b.setAttribute('aria-label', label); }
+  // a button that shows only a sign (−, +, ×) gets a spoken name and tooltip in words
+  if (opts.label) { b.setAttribute('aria-label', opts.label); b.title = opts.label; }
   return b;
 }
 

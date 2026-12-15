@@ -184,7 +184,7 @@ export async function scanFlow(dest = '') {
   const draw = () => grid.replaceChildren(...shots.map((f, i) => {
     const img = h('img', { src: URL.createObjectURL(f), style: { width: '100%', height: '100%', objectFit: 'contain' } });
     return h('div', { class: 'pm-page' }, img, h('div', { class: 'n' }, String(i + 1)),
-      h('button', { class: 'btn sm', style: { position: 'absolute', top: '4px', right: '4px' }, onclick: () => { shots.splice(i, 1); draw(); } }, '✕'));
+      h('button', { class: 'btn sm', 'aria-label': `Remove page ${i + 1}`, style: { position: 'absolute', top: '4px', right: '4px' }, onclick: () => { shots.splice(i, 1); draw(); } }, '✕'));
   }));
   const add = async (capture) => { const f = await pickFiles({ accept: 'image/*', multiple: !capture, capture: capture ? 'environment' : null }); shots.push(...f); draw(); };
   const sh = sheet('Scan Pages', h('div', { class: 'col gap' },

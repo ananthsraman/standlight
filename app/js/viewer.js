@@ -416,7 +416,7 @@ function showReturnBanner(what = 'Jumped by link') {
   if (!V.linkReturn) return;
   const b = h('div', { class: 'vbanner' }, icon('link', 16), h('span', { class: 'small' }, what),
     btn('Go back', () => { const r = V.linkReturn; V.linkReturn = null; b.remove(); goPage(r.page, 0); }, { class: 'sm' }),
-    btn('×', () => { V.linkReturn = null; b.remove(); }, { class: 'sm ghost' }));
+    btn('×', () => { V.linkReturn = null; b.remove(); }, { class: 'sm ghost', label: 'Close' }));
   V.el.append(b);
   setTimeout(() => b.remove(), 8000);
 }

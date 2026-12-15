@@ -877,7 +877,7 @@ function tagInput(values, suggestions, placeholder) {
   const input = h('input', { type: 'text', placeholder, autocapitalize: 'words' });
   const sugg = h('div', { class: 'chips' });
   const draw = () => {
-    chips.replaceChildren(...values.map((v, i) => h('span', { class: 'chip on' }, v, h('span', { class: 'x', onclick: () => { values.splice(i, 1); draw(); } }, '✕'))));
+    chips.replaceChildren(...values.map((v, i) => h('span', { class: 'chip on' }, v, h('span', { class: 'x', 'aria-label': `Remove ${v}`, onclick: () => { values.splice(i, 1); draw(); } }, '✕'))));
     const q = norm(input.value);
     sugg.replaceChildren(...suggestions.filter(s => !values.includes(s) && (!q || norm(s).includes(q))).slice(0, 10).map(s => h('button', { class: 'chip', type: 'button', onclick: () => { values.push(s); input.value = ''; draw(); } }, '+ ' + s)));
   };
@@ -944,13 +944,13 @@ export function editScore(s, draft = null) {
   durIn.addEventListener('input', () => { const p = durIn.value.split(':').map(Number); d.duration = p.length === 2 ? p[0] * 60 + p[1] : p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : (+p[0] || 0) * 60; });
   const pathBtn = btn(d.path || 'Files', () => pickFolder('Folder', f => { d.path = f; pathBtn.lastChild.textContent = f || 'Files'; }), { class: 'sm' });
   const aliasBox = h('div', { class: 'chips' });
-  const drawAliases = () => aliasBox.replaceChildren(...(d.aliases || []).map((a, i) => h('span', { class: 'chip' }, a, h('span', { class: 'x', onclick: () => { d.aliases.splice(i, 1); drawAliases(); } }, '✕'))),
+  const drawAliases = () => aliasBox.replaceChildren(...(d.aliases || []).map((a, i) => h('span', { class: 'chip' }, a, h('span', { class: 'x', 'aria-label': `Remove ${a}`, onclick: () => { d.aliases.splice(i, 1); drawAliases(); } }, '✕'))),
     h('button', { class: 'chip', type: 'button', onclick: () => pickFolder('Also show in…', f => { d.aliases = [...new Set([...(d.aliases || []), f])]; drawAliases(); }) }, '+ Also show in folder'));
   drawAliases();
   d.related = [...(d.related || [])];
   const relatedBox = h('div', { class: 'chips' });
   const drawRelated = () => relatedBox.replaceChildren(
-    ...d.related.map((id, i) => { const r = state.scores.get(id); return r ? h('span', { class: 'chip' }, '⇄ ' + r.title, h('span', { class: 'x', onclick: () => { d.related.splice(i, 1); drawRelated(); } }, '✕')) : null; }),
+    ...d.related.map((id, i) => { const r = state.scores.get(id); return r ? h('span', { class: 'chip' }, '⇄ ' + r.title, h('span', { class: 'x', 'aria-label': `Unlink ${r.title}`, onclick: () => { d.related.splice(i, 1); drawRelated(); } }, '✕')) : null; }),
     h('button', { class: 'chip', type: 'button', onclick: () => pickScore('Link a related score', id => { if (id !== s.id && !d.related.includes(id)) { d.related.push(id); drawRelated(); } }) }, '+ Link score'));
   drawRelated();
   const keySel = h('input', { type: 'text', value: d.key, list: 'keylist', placeholder: 'e.g. D minor' });
