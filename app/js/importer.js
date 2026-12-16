@@ -8,6 +8,8 @@ import { createFolder } from './model.js';
 const ext = n => (n.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
 export const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff'];
 export const TEXT_EXT = ['txt', 'md', 'chordpro', 'cho', 'crd', 'lrc'];
+// Text files that travel with a folder of music but aren't music (left out of zip and folder imports)
+export const NOT_MUSIC = /^(readme|read me|license|licence|changelog|changes|contributing|copying|notice|authors)([ ._-].*)?\.(txt|md)$/i;
 export const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'wav', 'aif', 'aiff', 'caf', 'ogg', 'flac'];
 export const ACCEPT_ALL = '.pdf,.musicxml,.mxl,.xml,.zip,.4sc,.4sb,.4ss,.standlight,.freescore,.csv,.tsv,.txt,.md,.cho,.chordpro,image/*,application/pdf,application/zip';
 
@@ -248,7 +250,7 @@ export async function importItems(items, destFolder = '', opts = {}) {
         for (const n of names) {
           const parts = n.split('/'); const fname = parts.pop();
           const rel = joinPath(it.rel, singleRoot ? '' : zipName, parts.join('/'));
-          work.push({ file: new File([files[n]], fname), rel });
+          work.push({ file: new File([files[n]], fname), rel, packed: true });
         }
       } catch (err) { ui && ui.log(`${it.file.name}: could not unzip (${err.message})`, 'err'); res.failed++; }
     } else work.push(it);
@@ -293,6 +295,9 @@ export async function importItems(items, destFolder = '', opts = {}) {
         const { importMusicXml } = await import('./musicxml.js');
         const r = await importMusicXml(w.file, path);
         res.added++; res.scores.push(r.score);
+      } else if (TEXT_EXT.includes(e) && (w.packed || w.rel || w.file.webkitRelativePath) && NOT_MUSIC.test(name)) {
+        // a read-me or licence that came along inside a zip or a folder (a hub package has one) is not music
+        ui && ui.log(`${name}: left out (not music)`, 'muted');
       } else if (TEXT_EXT.includes(e)) {
         const bytes = await textToPdf(await w.file.text(), '');
         const r = await addPdf(bytes, { name: titleFromFilename(name) + '.pdf', path });

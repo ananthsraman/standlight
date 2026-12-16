@@ -173,6 +173,19 @@ export async function uploadToDrive(blob, name) {
   await uploadFile(blob, name, folder, 'application/zip');
   toast('Backup uploaded to Drive › Standlight Backups ✓', 5000);
 }
+// PDFs under a hub's Drive folder whose path (from the hub folder) is not in keep go to the Drive trash; returns how many
+export async function trashLeftovers(root, keep, list = listChildren, trash = id => api(`/files/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) })) {
+  let n = 0;
+  const walk = async (id, base) => {
+    for (const f of await list(id)) {
+      const p = base ? base + '/' + f.name : f.name;
+      if (f.mimeType === 'application/vnd.google-apps.folder') await walk(f.id, p);
+      else if (/\.pdf$/i.test(f.name) && !keep.has(p)) { await trash(f.id); n++; }
+    }
+  };
+  await walk(root, '');
+  return n;
+}
 export async function publishFolderToDrive(name, files) {
   await signIn();
   const ui = progressUI('Publishing to Drive');
@@ -193,6 +206,11 @@ export async function publishFolderToDrive(name, files) {
     const ex = (await api(`/files?q=${q}&fields=files(id)`)).files[0];
     await uploadFile(new Blob([bytes], { type: 'application/pdf' }), fname, parent, 'application/pdf', ex?.id);
   }
+  // Scores taken out of the folder since it was last shared: their PDFs go to the Drive trash (restorable there),
+  // so they leave members' libraries at their next sync
+  const keep = new Set(entries.map(([p]) => cleanPath(p)));
+  try { const n = await trashLeftovers(root, keep); if (n) ui.log(`${n === 1 ? '1 score' : n + ' scores'} no longer in the folder: moved to the Drive trash, so members no longer get ${n === 1 ? 'it' : 'them'}`); }
+  catch (e) { ui.log('Scores taken out of the folder are still in the Drive folder: ' + e.message, 'err'); }
   try { await api(`/files/${root}/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) }); } catch (e) { ui.log('Could not make the folder public: ' + e.message + ' — share it manually in Drive.', 'err'); }
   const link = 'https://drive.google.com/drive/folders/' + root;
   ui.done('Published');

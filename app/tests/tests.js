@@ -166,10 +166,26 @@ test('ChordPro / text → PDF', async () => {
   const bytes = await I.textToPdf('{title: Lead Sheet}\n[C]Hello [G]world\n[Am]Line [F]two', '');
   const pdf = await window.PDFLib.PDFDocument.load(bytes); assert(pdf.getPageCount() >= 1);
 });
-test('Zip import keeps folder structure', async () => {
+test('Zip import keeps folder structure; read-me and licence files that come along (a hub package has one) are not imported as music', async () => {
+  const t = x => window.fflate.strToU8(x);
   const z = window.fflate.zipSync({ 'Band Book/Marches/Liberty Bell - Sousa.pdf': await makePdf(1, 'March'), 'Band Book/Hymns/Hymn 1.pdf': await makePdf(1, 'Hymn') });
   const r = await I.importItems([{ file: new File([z], 'Band Book.zip'), rel: '' }], 'Zips', { silent: true });
   eq(r.added, 2); const paths = r.scores.map(s => s.path).sort(); eq(paths, ['Zips/Band Book/Hymns', 'Zips/Band Book/Marches']);
+  // (a folder of its own, so the Zips folder other tests count stays as it was)
+  const z2 = window.fflate.zipSync({ 'Hub Book/Etude.pdf': await makePdf(1, 'Etude'), 'Hub Book/README.txt': t('Standlight Hub: Hub Book'), 'Hub Book/hub.json': t('{"items":[]}'),
+    'Hub Book/LICENSE.md': t('CC0'), 'Hub Book/Songs/Amazing Grace.txt': t('[G]Amazing grace') });
+  const r2 = await I.importItems([{ file: new File([z2], 'Hub Book.zip'), rel: '' }], 'Readme Test', { silent: true });
+  eq(r2.scores.map(s => s.title).sort(), ['Amazing Grace', 'Etude'], 'the music, including a text song, and nothing else');
+  // a text file picked on its own is imported, whatever its name
+  const one = await I.importItems([{ file: new File([t('notes')], 'README.txt'), rel: '' }], 'Readme Test', { silent: true });
+  eq(one.added, 1, 'a read-me picked on its own is still imported');
+  // sharing a hub again: PDFs of scores taken out of the folder go to the Drive trash; the rest, and other files, stay
+  const Dr = await import('../js/drive.js');
+  const tree = { root: [{ id: 'a', name: 'Kept.pdf', mimeType: 'application/pdf' }, { id: 'b', name: 'Gone.pdf', mimeType: 'application/pdf' }, { id: 'f', name: 'Etudes', mimeType: 'application/vnd.google-apps.folder' }, { id: 'n', name: 'notes.txt', mimeType: 'text/plain' }],
+    f: [{ id: 'c', name: 'No 2.pdf', mimeType: 'application/pdf' }, { id: 'd', name: 'Old.pdf', mimeType: 'application/pdf' }] };
+  const trashed = [];
+  const n = await Dr.trashLeftovers('root', new Set(['Kept.pdf', 'Etudes/No 2.pdf']), async id => tree[id] || [], async id => { trashed.push(id); });
+  eq(n, 2); eq(trashed.sort(), ['b', 'd'], 'only the PDFs no longer in the folder');
 });
 test('MusicXML import engraves pages and keeps the source', async () => {
   const xml = await (await fetch('demo-kit/minuet-in-g-concert.musicxml')).text();
