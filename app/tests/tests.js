@@ -1433,6 +1433,13 @@ test('Renamed to Standlight: name and tagline shown, old data names still work',
   const F = await import('../js/format.js'); eq(F.BACKUP_FORMAT, 'standlight-backup');
   closeSheets(); const A = await import('../js/app.js'); A.go({ name: 'home' }); await sleep(400);
   assert(!/freeScore/.test(document.querySelector('#app, main, body').innerText), 'no old name on the Home screen');
+  // Storage deleted under the running app (website data cleared, another tab): a banner says so and offers Reload,
+  // instead of a blank reader and an empty library with no hint (a throwaway database stands in for the real one)
+  const name = 'sl-gone-test-' + Date.now(), d = await new Promise((res, rej) => { const r = indexedDB.open(name, 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  D.watchDb(d); await new Promise(res => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = res; }); await sleep(100);
+  const ban = document.querySelector('.storage-gone[role=alert]');
+  assert(ban && /storage on this device was deleted while it was open/.test(ban.textContent) && /Reload/.test(ban.textContent), 'the banner says what happened: ' + (ban?.textContent || 'none'));
+  ban.remove();
 });
 
 test('Backups made before the rename (.freescore, freescore.json) still restore', async () => {

@@ -8,7 +8,14 @@ import { itemsFromDataTransfer, importItems } from './importer.js';
 export const app = { route: { name: 'home' }, history: [] };
 const expanded = new Set(JSON.parse(localStorage.getItem('fs.expanded') || '[]'));
 
+export function storageGoneBanner() {
+  if (document.querySelector('.storage-gone')) return;
+  document.body.append(h('div', { class: 'banner storage-gone', role: 'alert' }, icon('info'),
+    h('div', { class: 'grow' }, h('b', {}, 'Standlight’s storage on this device was deleted while it was open. '), 'What is on screen is no longer stored, and nothing new can be saved until Standlight reloads.'),
+    btn('Reload', () => location.reload(), { class: 'primary sm' })));
+}
 async function boot() {
+  addEventListener('sl-storage-gone', storageGoneBanner);
   await loadState();
   applyTheme();
   document.getElementById('app').replaceChildren(buildShell());
