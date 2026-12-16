@@ -540,11 +540,17 @@ export function penRecorder(e) {
   // The page under the Pencil and where it was on screen at touch-down
   const hit = $$('.pageslot', V.layer).find(s => { if (s.style.clipPath) return false; const b = s.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; });
   r.at = hit ? { uid: hit._entry?.uid, rect: hit.getBoundingClientRect() } : null;
-  const onMv = ev => { if (ev.pointerId !== pid) return; if (r.live) r.live.move(ev); else r.early.push(copy(ev)); };
+  // Opening the tools redraws the page, which removes the element the Pencil touched down on. Safari can keep
+  // sending that stroke's moves and lift to the removed element, where they never reach the window, so they are
+  // also heard there (each event once).
+  const seen = new WeakSet(), once = fn => ev => { if (ev.pointerId !== pid || seen.has(ev)) return; seen.add(ev); fn(ev); };
+  const onMv = once(ev => { if (r.live) r.live.move(ev); else r.early.push(copy(ev)); });
   // The lift ends this stroke's recording: a next stroke can reuse the same pointer id
-  const onEnd = ev => { if (ev.pointerId !== pid) return; r.done(); if (r.live) r.live.end(ev); else r.up = copy(ev); };
-  r.done = () => { removeEventListener('pointermove', onMv, true); removeEventListener('pointerup', onEnd, true); removeEventListener('pointercancel', onEnd, true); };
-  addEventListener('pointermove', onMv, true); addEventListener('pointerup', onEnd, true); addEventListener('pointercancel', onEnd, true);
+  const onEnd = once(ev => { r.done(); if (r.live) r.live.end(ev); else r.up = copy(ev); });
+  const down = e.target instanceof EventTarget && e.target !== window ? e.target : null;
+  const on = (add, opt) => { for (const t of [window, down]) if (t) { t[add]('pointermove', onMv, t === window && opt); t[add]('pointerup', onEnd, t === window && opt); t[add]('pointercancel', onEnd, t === window && opt); } };
+  r.done = () => on('removeEventListener', true);
+  on('addEventListener', true);
   return r;
 }
 function setupGestures() {

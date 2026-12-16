@@ -514,6 +514,23 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
   eq(rec3.items.length, before3 + 2, 'the dot and the stroke after it are both drawn: ' + rec3.items.slice(-3).map(it => `${it.p.length / 3}pts y=${it.p[1].toFixed(3)}`).join(', '));
   assert(rec3.items[rec3.items.length - 1].p.length / 3 >= 3, 'the second stroke keeps its moves');
   await Vw.toggleAnnotate(); await sleep(300);
+  // Opening the tools redraws the page, removing the element the Pencil touched down on. Safari can keep sending the
+  // stroke's moves and lift there; that stroke, and a stroke put down straight after it, are both drawn
+  const before4 = rec3.items.length; let liveShown = false;
+  const stay = async (y, watch) => { const tgt = document.elementFromPoint(cx - 60, y) || Vw.V.stage;
+    const ev = (type, x) => tgt.dispatchEvent(new PointerEvent(type, { pointerId: 11, pointerType: 'pen', clientX: x, clientY: y, pressure: .5, bubbles: true, isPrimary: true }));
+    ev('pointerdown', cx - 60);
+    const n = watch ? 40 : 8;
+    for (let i = 1; i <= n; i++) { await sleep(watch ? 15 : 10); ev('pointermove', cx - 60 + i * 96 / n); if (watch && document.querySelector('.anno-input') && !tgt.isConnected) liveShown ||= [...document.querySelectorAll('#viewer .pageslot canvas.ann.live')].some(c => c.isConnected && c.offsetParent); }
+    await sleep(10); ev('pointerup', cx + 36); return tgt; };
+  const t1 = await stay(cy + 200, true); await stay(cy + 230);
+  await until(() => Vw.V.annotating && document.querySelector('.anno-input'), 2000); await sleep(600);
+  assert(!t1.isConnected, 'the element the first stroke touched down on was replaced while it was drawn');
+  const rec4 = await D.getAnnotations(S1.id, S1.pages[0].uid);
+  eq(rec4.items.length, before4 + 2, 'the stroke that opened the tools and the stroke straight after it are both drawn');
+  assert(rec4.items.slice(-2).every(it => it.p.length / 3 >= 5), 'both keep their moves: ' + rec4.items.slice(-2).map(it => it.p.length / 3).join(', '));
+  assert(liveShown, 'the ink of a stroke still being drawn is shown on the redrawn page');
+  await Vw.toggleAnnotate(); await sleep(300);
   // If the pen tools fail to open, a message says the stroke was not drawn, and the reader stays as it was
   const ss = Object.getOwnPropertyDescriptor(state.settings, 'customStamps');
   Object.defineProperty(state.settings, 'customStamps', { configurable: true, get() { throw new Error('test: tools fail'); } });
