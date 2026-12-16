@@ -1118,6 +1118,8 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
     for (const im of document.querySelectorAll('img')) if (im.offsetParent !== null && !im.hasAttribute('alt')) bad.push(where + ': picture without alt ' + im.outerHTML.slice(0, 60));
     // the highlighted sidebar item is the current page for VoiceOver too, and only that one
     for (const it of document.querySelectorAll('#sidebar .sb-item')) if ((it.getAttribute('aria-current') === 'page') !== it.classList.contains('active')) bad.push(where + ': sidebar current page not marked ' + it.textContent.slice(0, 30));
+    // section titles (Settings, Backup, sheets) are headings, so VoiceOver can jump from one section to the next
+    for (const g of document.querySelectorAll('.group-title')) if (g.offsetParent !== null && (g.getAttribute('role') !== 'heading' || !g.getAttribute('aria-level'))) bad.push(where + ': section title not a heading ' + g.textContent.slice(0, 40));
     // a row of choice buttons is a named group, and each button says whether it is the chosen one (not only by colour)
     for (const g of document.querySelectorAll('.seg')) { if (g.offsetParent === null) continue;
       if (g.getAttribute('role') !== 'group' || !g.getAttribute('aria-label')) bad.push(where + ': unnamed choice row ' + g.outerHTML.slice(0, 90));
@@ -1141,9 +1143,10 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   for (const f of ['annotate', 'annotate-draw', 'app', 'backup', 'boot-guard', 'cloudhubs', 'dashboard', 'db', 'demo', 'discover', 'drive', 'dupes', 'export', 'facegesture', 'faceturn', 'find', 'format', 'forscore', 'hubs', 'importer', 'journal', 'library', 'links', 'midi', 'model', 'musicxml', 'notes', 'pages', 'pdf', 'settings', 'spots', 'sync', 'takes', 'tools', 'tour', 'util', 'viewer']) {
     const src = await (await fetch(`../js/${f}.js`)).text();
     src.split('\n').forEach((ln, i) => { if (/[(,]\s*'[×✕−+]'\s*[),]/.test(ln) && !/aria-label|label: '/.test(ln)) symOnly.push(`${f}.js:${i + 1}`);
+      if (/class: 'group-title/.test(ln) && !/role: 'heading'/.test(ln)) symOnly.push(`${f}.js:${i + 1} section title not a heading`);
       for (const m of ln.matchAll(/h\('img', \{[^}]*\}/g)) if (!/\balt:/.test(m[0])) symOnly.push(`${f}.js:${i + 1} picture without alt`); });
   }
-  eq(symOnly, [], 'sign-only buttons without a name, pictures without alt');
+  eq(symOnly, [], 'sign-only buttons without a name, pictures without alt, section titles that are not headings');
   // every built-in stamp has a readable name, not its internal id
   const raw = AD.STAMPS.filter(st => { const n = AD.stampName(st); return !n || (n === st.id && /[a-z][A-Z]|^[a-z]+\d|_/.test(st.id)); }).map(st => st.id);
   eq(raw, [], 'stamps without a spoken name');

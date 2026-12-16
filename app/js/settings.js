@@ -109,7 +109,7 @@ export async function renderSettings(content, top) {
   };
   content.replaceChildren(find, body);
 }
-function group(title, rows) { return h('section', {}, h('div', { class: 'group-title' }, title), h('div', { class: 'group' }, rows)); }
+function group(title, rows) { return h('section', {}, h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, title), h('div', { class: 'group' }, rows)); }
 const fmtKeys = a => a.map(k => k === ' ' ? 'Space' : k.replace('Arrow', '')).join(', ');
 
 function midiRow() {
