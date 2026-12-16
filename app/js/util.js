@@ -243,7 +243,9 @@ export function promptDlg(title, { value = '', placeholder = '', ok = 'Save', mu
     const input = multiline ? h('textarea', { rows: 6, placeholder }) : h('input', { type: 'text', placeholder, autocapitalize: 'words' });
     input.value = value;
     const submit = () => { done = true; s.close(); resolve(input.value.trim()); };
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !multiline) submit(); });
+    // Return submits, and the key goes no further: the sheet closes and focus goes back to the button that opened it,
+    // which the same key press would otherwise click, opening the dialog again
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !multiline && !e.isComposing) { e.preventDefault(); submit(); } });
     const sug = suggestions.length ? h('div', { class: 'chips' }, suggestions.map(v => h('button', { class: 'chip', onclick: () => { input.value = v; if (pick) submit(); else input.focus(); } }, v))) : null;
     const s = sheet(title, h('div', { class: 'dlg' }, input, sug,
       h('div', { class: 'row end gap' }, btn('Cancel', () => { done = true; s.close(); resolve(null); }), btn(ok, submit, { class: 'primary' }))),

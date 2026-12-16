@@ -1160,10 +1160,11 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   for (const f of ['annotate', 'annotate-draw', 'app', 'backup', 'boot-guard', 'cloudhubs', 'dashboard', 'db', 'demo', 'discover', 'drive', 'dupes', 'export', 'facegesture', 'faceturn', 'find', 'format', 'forscore', 'hubs', 'importer', 'journal', 'library', 'links', 'midi', 'model', 'musicxml', 'notes', 'pages', 'pdf', 'settings', 'spots', 'sync', 'takes', 'tools', 'tour', 'util', 'viewer']) {
     const src = await (await fetch(`../js/${f}.js`)).text();
     src.split('\n').forEach((ln, i) => { if (/[(,]\s*'[×✕−+]'\s*[),]/.test(ln) && !/aria-label|label: '/.test(ln)) symOnly.push(`${f}.js:${i + 1}`);
+      if (/key === 'Enter'/.test(ln) && !/preventDefault/.test(ln)) symOnly.push(`${f}.js:${i + 1} Return handled without stopping the key`);
       if (/class: 'group-title/.test(ln) && !/role: 'heading'/.test(ln)) symOnly.push(`${f}.js:${i + 1} section title not a heading`);
       for (const m of ln.matchAll(/h\('img', \{[^}]*\}/g)) if (!/\balt:/.test(m[0])) symOnly.push(`${f}.js:${i + 1} picture without alt`); });
   }
-  eq(symOnly, [], 'sign-only buttons without a name, pictures without alt, section titles that are not headings');
+  eq(symOnly, [], 'sign-only buttons without a name, pictures without alt, section titles that are not headings, Return not stopped');
   // every built-in stamp has a readable name, not its internal id
   const raw = AD.STAMPS.filter(st => { const n = AD.stampName(st); return !n || (n === st.id && /[a-z][A-Z]|^[a-z]+\d|_/.test(st.id)); }).map(st => st.id);
   eq(raw, [], 'stamps without a spoken name');
@@ -1873,7 +1874,15 @@ test('Reader Library menu: no empty divider or "Recent" title when nothing else 
   eq(m.querySelectorAll('.sep').length, 0, 'no divider'); eq(m.querySelector('.popmenu-title').textContent, 'Library', 'titled Library');
   closeSheets(); await Vw.closeViewer(); await D.setSetting('recent', keep || []);
 });
-test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); what is behind them is inert', async () => {
+test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); what is behind them is inert; Return in a text dialog goes no further', async () => {
+  // Return submits a text dialog and stops there: focus goes back to the button that opened it, which the same
+  // key press would otherwise click, opening the dialog again (New Folder did)
+  { const opener = U.h('button', {}, 'Open'); document.body.append(opener); opener.focus();
+    const pr = U.promptDlg('New folder'); await until(() => document.activeElement?.matches?.('.sheet input[type=text]'), 2000);
+    const inp = document.activeElement; inp.value = 'Etudes';
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); inp.dispatchEvent(ev);
+    eq(await pr, 'Etudes', 'Return submits'); assert(ev.defaultPrevented, 'the Return key press stops at the text field');
+    await sleep(250); assert(!document.querySelector('.sheet-wrap:not(.closing)'), 'the dialog is closed'); opener.remove(); }
   const sh = U.sheet('Focus test', U.h('div', {}, U.h('button', { id: 'ft-a' }, 'A'), U.h('button', { id: 'ft-b' }, 'B')));
   await until(() => sh.panel.contains(document.activeElement), 2000); // focus moves on the next frame
   eq(sh.panel.getAttribute('role'), 'dialog'); eq(sh.panel.getAttribute('aria-modal'), 'true');

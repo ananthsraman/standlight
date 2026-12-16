@@ -222,7 +222,7 @@ export async function renderFind(content, top, r) {
       xml.length ? [h('div', { class: 'section-h' }, `Bonus: MusicXML from OpenScore (${xml.length})`), h('p', { class: 'small muted' }, 'Free CC0 transcriptions that import in one tap and can be transposed.'), h('div', { class: 'list' }, xml.map(resultRow))] : null,
       !results.length ? h('p', { class: 'muted small' }, `Nothing found for “${q}”.`) : null);
   };
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); } });
   drawPicker();
   content.replaceChildren(
     h('div', { class: 'row gap', style: { marginBottom: '10px' } }, input, btn('Search', run, { class: 'primary' })),
