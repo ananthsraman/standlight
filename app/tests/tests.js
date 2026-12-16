@@ -1568,6 +1568,10 @@ test('Reopening the app returns to the same score, page and setlist position, or
     b.deletedAt = Date.now(); await D.saveScore(b);
     eq(await A.restorePlace({ reader: saved.reader }), false, 'deleted score is skipped'); assert(!Vw.V.open, 'stays in the library');
     b.deletedAt = 0; await D.saveScore(b);
+    // a remembered folder or setlist that is gone since (deleted, or storage cleared) opens Home, not an empty page
+    await A.restorePlace({ route: { name: 'folder', path: 'Files/Gone since' } }); eq(A.app.route, { name: 'home' }, 'missing folder → Home');
+    await A.restorePlace({ route: { name: 'setlist', id: 'l_gone' } }); eq(A.app.route, { name: 'home' }, 'missing setlist → Home');
+    await A.restorePlace({ route: { name: 'folder', path: 'Brass/Trumpet/Etudes' } }); eq(A.app.route.path, 'Brass/Trumpet/Etudes', 'a folder that is there opens');
   } finally { if (Vw.V.open) await Vw.closeViewer(); await D.setSetting('twoUp', D.DEFAULT_SETTINGS.twoUp); }
 });
 
