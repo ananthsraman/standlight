@@ -61,13 +61,13 @@ export function duplicatesSheet() {
     body.replaceChildren(
       !exact.length && !similar.length ? h('p', { class: 'muted' }, 'No duplicates found.') : null,
       exact.length ? [
-        h('div', { class: 'row gap' }, h('div', { class: 'group-title grow' }, `Identical files (${exact.length} groups)`),
+        h('div', { class: 'row gap' }, h('div', { class: 'group-title grow', role: 'heading', 'aria-level': 3 }, `Identical files (${exact.length} groups)`),
           btn('Merge All', async () => { let n = 0; for (const g of exact) { await mergeGroup(g); n += g.length - 1; } toast(`Merged ${n} copies — they now appear as aliases`); draw(); }, { class: 'sm primary' })),
         h('p', { class: 'small muted' }, 'Merging keeps the copy with the most annotations, shows it in every folder the copies were in, and moves bookmarks and setlist entries onto it. Extra copies go to Recently Deleted.'),
         exact.map(g => h('div', { class: 'group', style: { marginBottom: '10px' } }, g.map(row),
           h('div', { class: 'gi' }, h('span', { class: 'grow' }), btn('Merge', async () => { await mergeGroup(g); toast('Merged'); draw(); }, { class: 'sm' }))))] : null,
       similar.length ? [
-        h('div', { class: 'group-title' }, `Same title & composer, different file (${similar.length})`),
+        h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, `Same title & composer, different file (${similar.length})`),
         h('p', { class: 'small muted' }, 'Often different editions or parts — review these yourself. Tip: link them as Related scores instead of deleting.'),
         similar.map(g => h('div', { class: 'group', style: { marginBottom: '10px' } }, g.map(s => { const r = row(s); r.onclick = () => import('./library.js').then(L => L.editScore(s)); return r; })))] : null);
   };

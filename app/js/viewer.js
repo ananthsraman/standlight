@@ -937,7 +937,7 @@ export function quickSwitcher() {
     if (!input.value.trim()) {
       const here = V.open ? V.score?.id : null;
       const recent = (state.settings.recent || []).map(x => state.scores.get(x.id)).filter(s => s && !s.deletedAt && s.id !== here).slice(0, 10);
-      list.replaceChildren(...(recent.length ? [h('div', { class: 'group-title' }, 'Recent')] : []),
+      list.replaceChildren(...(recent.length ? [h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Recent')] : []),
         ...recent.map(s => h('div', { class: 'lrow', onclick: () => { sh.close(); openScore(s.id); } }, icon('music', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, s.path)))));
       return;
     }
@@ -1113,7 +1113,7 @@ export function displayOptions() {
       h('input', { type: 'checkbox', role: 'switch', 'aria-labelledby': id + '-l', ...(sub ? { 'aria-describedby': id + '-d' } : {}), ...props })); };
   const tog = (k, label, sub) => swRow(label, sub, { checked: !!s[k], onchange: e => set(k, e.target.checked) });
   const draw = () => body.replaceChildren(
-    h('div', { class: 'group-title' }, 'Layout'),
+    h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Layout'),
     h('div', { class: 'group' },
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Page fit'), seg('displayMode', [['fit', 'Whole page'], ['width', 'Fit width'], ['zoom', 'Zoomed']])),
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Turned sideways', h('div', { class: 'small muted' }, 'Upright shows one whole page')), seg('landscape', [['spread', 'Two pages'], ['width', 'One page, fit width']])),
@@ -1121,9 +1121,9 @@ export function displayOptions() {
       tog('halfPage', 'Half-page turns', 'Portrait: turn the top half first so you can see ahead'),
       tog('nextPreview', 'Next-page preview', 'One page at a time: the first line of the next page sits under the current one'),
       tog('scrollMode', 'Continuous vertical scroll', 'Fly through long scores with a flick; tap bottom/right to scroll a screen')),
-    h('div', { class: 'group-title' }, 'Page appearance'),
+    h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Page appearance'),
     h('div', { class: 'group' }, h('div', { class: 'gi' }, seg('pageTheme', [['normal', 'Normal'], ['sepia', 'Sepia'], ['night', 'Night'], ['contrast', 'High contrast'], ['dim', 'Dim']]))),
-    h('div', { class: 'group-title' }, 'Turning'),
+    h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Turning'),
     h('div', { class: 'group' },
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Tap zones'), seg('tapZones', [['sides', 'Left / right'], ['thirds', 'Left / right+bottom']])),
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Animation'), seg('turnAnimation', [['none', 'None'], ['fade', 'Fade'], ['slide', 'Slide']])),

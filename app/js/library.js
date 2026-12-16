@@ -1037,7 +1037,7 @@ export function importSheet(dest = '', opts = {}) {
       opt('link', 'From a Link', 'Paste a direct PDF link', async () => { const u = await promptDlg('PDF link', { placeholder: 'https://…/score.pdf' }); if (u) { s.close(); try { const r = await (await import('./importer.js')).importFromUrl(u, dest); toast('Imported ' + r.score.title); done([r.score]); } catch (e) { toast(e.message, 6000); } } }),
       opt('zap', 'Switch from forScore', 'Bring your library, metadata and setlists over', () => { s.close(); opts.beforeLeave?.(); go({ name: 'import', tab: 'forscore' }); }),
       opt('pages', 'Blank Manuscript', 'Staff paper, piano staves, guitar tab, lined, grid', () => { s.close(); import('./pages.js').then(m => m.templateFlow(dest)); })),
-    h('div', { class: 'group-title' }, 'Options'),
+    h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Options'),
     h('div', { class: 'group' },
       h('label', { class: 'gi' }, combine, h('div', { class: 'grow' }, 'Combine images in each folder into one score')),
       h('label', { class: 'gi' }, enhance, h('div', { class: 'grow' }, 'Clean up photos (whiten paper, sharpen ink)'))),
