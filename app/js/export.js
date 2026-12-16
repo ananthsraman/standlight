@@ -3,7 +3,7 @@
 import { state, getFileBlob, getAnnotations, db } from './db.js';
 import { ensurePages, cropFor, renderEntry, pageSize, drawTemplate } from './pdf.js';
 import { drawItems, loadItemImages } from './annotate-draw.js';
-import { expandSetlist, scorePaths } from './model.js';
+import { expandSetlist, scorePaths, scoresIn } from './model.js';
 import { h, btn, sheet, toast, saveFile, download, cleanPath, joinPath, icon } from './util.js';
 import { progressUI } from './importer.js';
 
@@ -110,6 +110,28 @@ export async function sharePackage(ids, name) {
   const { buildBackupZip } = await import('./backup.js');
   const blob = await buildBackupZip({ scoreIds: ids, includeSettings: false, title: name });
   await saveFile(blob, safe(name) + '.standlight', name);
+}
+
+// Send Folder: the folder's scores (subfolders, markings, bookmarks) as one .standlight file for the share sheet.
+// Opening it in Standlight adds a copy; unlike a hub, later changes don't follow.
+export function sendFolder(folder) {
+  const scores = scoresIn(folder, true);
+  if (!scores.length) return toast('That folder is empty');
+  const name = cleanPath(folder).split('/').pop() || 'Library';
+  const sh = sheet('Send “' + name + '”', h('div', { class: 'dlg' },
+    h('p', {}, `${scores.length === 1 ? '1 score' : scores.length + ' scores'} in one file, with subfolders, markings and bookmarks. AirDrop, Messages or Mail can take it; opening it in Standlight adds a copy to that library.`),
+    h('p', { class: 'small muted' }, 'A one-time copy: changes made after sending don’t reach them. A hub keeps members up to date.'),
+    h('div', { class: 'row end gap' }, btn('Cancel', () => sh.close()), btn('Send', async () => {
+      sh.close();
+      const ui = progressUI('Packing ' + name);
+      try {
+        const { buildBackupZip } = await import('./backup.js');
+        const blob = await buildBackupZip({ scoreIds: scores.map(s => s.id), includeSettings: false, title: name, onProgress: (i, n) => ui.set(i, n, `Packing ${i}/${n}`) });
+        ui.close();
+        await saveFile(blob, safe(name) + '.standlight', name);
+      } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Could not pack the folder'); }
+    }, { class: 'primary', icon: 'share' }))), { size: 'small' });
+  return sh;
 }
 
 export function exportSetlistSheet(sl) {

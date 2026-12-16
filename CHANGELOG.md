@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- Send Folder (folder menu): a folder's scores, with subfolders, markings and bookmarks, as one .standlight file for AirDrop, Messages or Mail. Opening it in Standlight adds a copy to that library (Add to Library, without the Sync or Replace choice of a whole backup). Unlike a hub, later changes don't follow.
 - Importing a single score opens it straight away. Importing several shows the summary with a button that opens the first.
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 

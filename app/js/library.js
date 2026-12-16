@@ -487,6 +487,7 @@ export function folderMenu(anchor, f) {
     { label: 'Organize Into Subfolders…', icon: 'folder', hint: 'by composer, genre…', fn: () => organizeFolder(f) },
     { label: 'Import Into Folder', icon: 'import', fn: () => importSheet(f) },
     { label: 'Export Folder (zip)', icon: 'share', fn: () => import('./export.js').then(m => m.exportScoresZip(M.scoresIn(f, true).map(s => s.id), baseName(f), f)) },
+    { label: 'Send Folder…', icon: 'share', hint: 'one-time copy', fn: () => import('./export.js').then(m => m.sendFolder(f)) },
     { label: 'Share as Hub…', icon: 'hub', fn: () => import('./hubs.js').then(m => m.publishHubFlow(f)) },
     '-',
     { label: 'Delete Folder (keep scores)', icon: 'trash', danger: true, fn: async () => { if (await confirmDlg(`Delete “${f}”? Its scores move up to “${parentPath(f) || 'Files'}”.`, { ok: 'Delete Folder', danger: true })) { await M.deleteFolder(f, false); if (isUnder(currentFolder(), f)) go({ name: 'folder', path: parentPath(f) }, { replace: true }); } } },
