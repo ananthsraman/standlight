@@ -301,6 +301,8 @@ function refreshSlot(c) {
   const same = [...V.stage.querySelectorAll('.pageslot')].find(s => s._entry && c.slot._entry && s._entry.uid === c.slot._entry.uid);
   if (!same) return;
   c.slot = same; c.ann = same.querySelector('canvas.ann'); c.ppu = pxPerUnit(same); c.aspect = aspectOf(same);
+  // the ink being drawn moves to the new page too, so the stroke stays visible while it is drawn
+  if (c.live && c.ann) { snapshot(c); drawLive(); }
 }
 function onMove(e) {
   if (touches.has(e.pointerId)) return;

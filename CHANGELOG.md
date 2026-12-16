@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- A Pencil stroke put down right after the one that opened the pen tools could draw nothing (and the first stroke could be lost too): opening the tools redraws the page, and the stroke's moves and lift kept going to the replaced page. Both strokes are drawn now, and the ink shows while it is being drawn.
 - Section titles in Settings, Backup & Restore and in sheets (Display Options, Find Duplicates, Import Music…) are headings for VoiceOver, so the headings rotor moves from one section to the next.
 - In the smart setlist editor, VoiceOver names each rule's pop-ups and value ("Rule 1: what to check", "Rule 1: comparison", "Rule 1: value"), the Match and Sort by pop-ups, and each rule's remove button ("Remove rule 1").
 - In the Practice Goal sheet, VoiceOver names each field (goal amount, what counts, how often, which music); before, it read only the number and the chosen options.
