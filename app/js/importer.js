@@ -2,7 +2,7 @@
 // forScore files, Standlight backups, CSV metadata.
 import { state, newScore, saveScore, putFile, uid, db, notify } from './db.js';
 import { loadDocFromData, inspectPdf, defaultPages, makeThumb, detectCrop } from './pdf.js';
-import { cleanPath, joinPath, guessFromFilename, titleFromFilename, toast, h, sheet, btn } from './util.js';
+import { cleanPath, joinPath, guessFromFilename, titleFromFilename, toast, h, sheet, btn, count } from './util.js';
 import { createFolder } from './model.js';
 
 const ext = n => (n.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
@@ -231,7 +231,19 @@ export function unzip(bytes) {
 }
 
 // ---------- Entry point: a list of {file, rel} where rel is folder path relative to import root ----------
+// An import marks itself as running and clears the mark when it ends, however it ends. A mark still there at the
+// next launch means the app was closed or reloaded part-way, which otherwise leaves no trace.
+const RUNNING = 'sl.importRunning';
+const markRunning = (done, total) => { try { localStorage.setItem(RUNNING, JSON.stringify({ done, total, at: Date.now() })); } catch {} };
+export function interruptedImport() {
+  let r = null; try { r = JSON.parse(localStorage.getItem(RUNNING)); localStorage.removeItem(RUNNING); } catch {}
+  return r && r.total > 0 ? r : null;
+}
+export const interruptedNotice = r => `The last import stopped after ${r.done} of ${count(r.total, 'file')}: Standlight was closed or reloaded while it ran. What it imported before that is in the library.`;
 export async function importItems(items, destFolder = '', opts = {}) {
+  try { return await importItemsRun(items, destFolder, opts); } finally { try { localStorage.removeItem(RUNNING); } catch {} }
+}
+async function importItemsRun(items, destFolder, opts) {
   destFolder = cleanPath(destFolder);
   const ui = opts.silent ? null : progressUI('Importing');
   const res = { added: 0, dup: 0, merged: 0, failed: 0, scores: [] };
@@ -271,6 +283,7 @@ export async function importItems(items, destFolder = '', opts = {}) {
   const csvs = [];
   for (const w of rest) {
     if (ui && ui.cancelled) break;
+    markRunning(i, total);
     i++;
     const name = w.file.name, e = ext(name);
     const path = joinPath(destFolder, w.rel);
