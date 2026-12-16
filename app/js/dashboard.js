@@ -79,10 +79,10 @@ function goalCard(g, sessions) {
 }
 async function editGoal(g) {
   g = g || { id: uid('g_'), kind: 'time', period: 'day', target: 30 };
-  const t = h('input', { type: 'number', value: g.target, min: 1 });
-  const kind = h('select', {}, h('option', { value: 'time', selected: g.kind === 'time' }, 'minutes of practice'), h('option', { value: 'views', selected: g.kind === 'views' }, 'practice sessions'));
-  const per = h('select', {}, ['day', 'week', 'month'].map(p => h('option', { value: p, selected: g.period === p }, 'per ' + p)));
-  const scope = h('select', {}, h('option', { value: '' }, 'Any music'),
+  const t = h('input', { type: 'number', value: g.target, min: 1, 'aria-label': 'Goal amount' });
+  const kind = h('select', { 'aria-label': 'What counts' }, h('option', { value: 'time', selected: g.kind === 'time' }, 'minutes of practice'), h('option', { value: 'views', selected: g.kind === 'views' }, 'practice sessions'));
+  const per = h('select', { 'aria-label': 'How often' }, ['day', 'week', 'month'].map(p => h('option', { value: p, selected: g.period === p }, 'per ' + p)));
+  const scope = h('select', { 'aria-label': 'Which music' }, h('option', { value: '' }, 'Any music'),
     [...state.setlists.values()].map(s => h('option', { value: 'l:' + s.id, selected: g.setlistId === s.id }, 'Setlist: ' + s.title)),
     liveScores().sort((a, b) => a.title.localeCompare(b.title)).map(s => h('option', { value: 's:' + s.id, selected: g.scoreId === s.id }, s.title)));
   const sh = sheet('Practice Goal', h('div', { class: 'dlg' }, h('div', { class: 'row gap' }, t, kind, per), scope,

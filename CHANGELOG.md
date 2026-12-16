@@ -9,6 +9,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- In the Practice Goal sheet, VoiceOver names each field (goal amount, what counts, how often, which music); before, it read only the number and the chosen options.
 - The sidebar tells VoiceOver which page is open ("current page"), not only by its highlight, and is named "Library".
 - While a sheet is open (Settings, Import, a confirmation…), VoiceOver and the Tab key stay in it; before, swiping could move into the library or the score behind it. Pop-up messages are still read out.
 - VoiceOver skips the small score thumbnails beside a title (Home, Dashboard, setlists, pickers, duplicates), instead of announcing an unlabelled image; pages in Scan Pages are read as "Page 1", "Page 2"….
