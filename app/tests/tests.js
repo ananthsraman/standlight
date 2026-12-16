@@ -854,7 +854,12 @@ test('Undoing a sync with a restore point sticks', async () => {
 
 // ---------------- Whole app ----------------
 test('Demo library builds from the public-domain kit (7 pieces incl. two historical scans, linked score + part, setlist)', async () => {
-  const Dm = await import('../js/demo.js'); await Dm.makeDemo(); await sleep(300);
+  const Dm = await import('../js/demo.js'), A = await import('../js/app.js');
+  // a tap while it builds: it stays put afterwards instead of switching to the Demo folder under the finger
+  A.go({ name: 'home' }); const building = Dm.makeDemo();
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await building; await sleep(300);
+  eq(A.app.route.name, 'home', 'stays on Home after a tap while building');
+  await Dm.makeDemo(); eq(A.app.route.path, 'Demo', 'asking again opens the Demo folder');
   const by = t => [...state.scores.values()].find(s => s.title === t && !s.deletedAt);
   for (const t of ['Brandenburg Concerto No. 2 — Full Score', 'Brandenburg Concerto No. 2 — Trumpet', 'Cello Suite No. 1, BWV 1007', 'Prelude in C major, BWV 846', 'O nata lux de lumine', 'Sonatina in C, Op. 36 No. 1', 'First Studies (Fischer, 1893)']) assert(by(t), t);
   const ar = by('First Studies (Fischer, 1893)'); eq(ar.pageCount, 3); assert(ar.reference.includes('IMSLP #372829') && ar.reference.includes('1893'), 'scan source and date recorded');
