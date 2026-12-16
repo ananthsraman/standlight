@@ -138,6 +138,12 @@ test('Duplicate check on import: keep both / merge / skip, and silent when there
   // no match: nothing is asked
   let n = count(); await I.importItems([{ file: new File([await makePdf(1, 'Fresh')], 'Fresh.pdf'), rel: '' }], 'Tests/Dupcheck', { silent: true, askDuplicate: ask('skip') });
   eq(asked.length, 0, 'silent when there is no match'); eq(count(), n + 1);
+  // A running import leaves a mark that it clears when it ends; one left by a reload part-way is reported once at launch
+  { let during = null; await I.importItems([{ file: file(), rel: '' }], 'Tests/Dupcheck', { silent: true, askDuplicate: () => { during = localStorage.getItem('sl.importRunning'); return { action: 'skip', all: false }; } });
+    assert(during && JSON.parse(during).total === 1, 'marked while it runs: ' + during); eq(localStorage.getItem('sl.importRunning'), null, 'cleared when it ends');
+    localStorage.setItem('sl.importRunning', JSON.stringify({ done: 13, total: 40, at: Date.now() })); const r = I.interruptedImport();
+    eq(I.interruptedNotice(r), 'The last import stopped after 13 of 40 files: Standlight was closed or reloaded while it ran. What it imported before that is in the library.');
+    eq(I.interruptedImport(), null, 'reported once'); asked = []; }
   n = count(); await I.importItems([{ file: file(), rel: '' }], 'Tests/Dupcheck', { silent: true, askDuplicate: ask('skip') });
   eq(asked, [['Study again.pdf', ex.id]], 'asked, naming the existing score'); eq(count(), n, 'skip adds nothing');
   await I.importItems([{ file: file(), rel: '' }], 'Tests/Dupcheck', { silent: true, askDuplicate: ask('merge') });

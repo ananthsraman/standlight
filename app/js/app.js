@@ -19,6 +19,7 @@ async function boot() {
   const place = recallPlace();
   const last = (() => { try { return JSON.parse(sessionStorage.getItem('fs.route')); } catch { return null; } })();
   go(last || place.route || { name: 'home' }, { replace: true });
+  import('./importer.js').then(I => { const r = I.interruptedImport(); if (r) toast(I.interruptedNotice(r), 10000); }).catch(() => {});
   // Reopen the score you had open, on the same page and setlist position (not when a link asked for something else)
   if (place.reader && !location.hash && !/[?&](code|error)=/.test(location.search)) restorePlace({ reader: place.reader }).catch(e => console.warn('resume', e));
   onChange(debounce(what => { renderSidebar(); if (!app.suppressRender) Lib.rerender(); if (what === 'settings') applyTheme(); }, 60));
