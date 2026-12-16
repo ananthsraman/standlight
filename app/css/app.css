@@ -199,6 +199,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .toast-act { background: none; border: 0; color: #b8cbec; font-weight: 700; }
 .progress { height: 8px; background: var(--bg3); border-radius: 99px; overflow: hidden; }
 .progress-fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.progress.failed .progress-fill { background: var(--danger); }
 .import-log { max-height: 200px; overflow: auto; font-size: 13px; }
 .import-log .err { color: var(--danger); }
 

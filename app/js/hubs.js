@@ -114,6 +114,13 @@ async function remoteListing(hb, interactive = false) {
   };
 }
 
+// The browser's own network error ('Failed to fetch', Safari's 'Load failed') says nothing useful: say what happened instead
+export function hubProblem(e) {
+  const msg = e?.message || String(e);
+  if (e?.name !== 'TypeError' || !/fetch|load failed|network/i.test(msg)) return msg;
+  return navigator.onLine === false ? 'This device is offline, so the hub couldn’t be checked.'
+    : 'The hub link couldn’t be reached: the site didn’t answer, or it doesn’t let other sites read its files.';
+}
 export async function syncHub(hb, verbose = false, isNew = false) {
   const ui = verbose ? progressUI('Syncing ' + hb.name) : null;
   try {
@@ -179,9 +186,9 @@ export async function syncHub(hb, verbose = false, isNew = false) {
     if (!verbose && (added || updated || removed)) toast(`Hub “${hb.name}”: ${hb.lastChanges}`, 5000);
   } catch (e) {
     if (e.name !== 'NeedSignIn') console.error(e);
-    hb.error = e.message || String(e);
+    hb.error = hubProblem(e);
     if (!isNew) await saveHub(hb);
-    ui && (ui.log(hb.error, 'err'), ui.done('Sync failed'));
+    ui && (ui.log(hb.error, 'err'), ui.done('Sync failed', null, { failed: true }));
     if (isNew) throw e;
   }
 }

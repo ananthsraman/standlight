@@ -27,9 +27,11 @@ export function progressUI(title) {
     set(i, n, text) { pct(n ? (100 * i / n) : 0); label.textContent = text || `${i} of ${n}`; bar.setAttribute('aria-valuetext', label.textContent); },
     log(msg, cls = '') { log.append(h('div', { class: cls }, msg)); log.scrollTop = 1e9; },
     get cancelled() { return cancelled; },
-    done(msg, action = null) {
+    // failed: the bar stays where it stopped and turns red, instead of filling as if it had worked
+    done(msg, action = null, { failed = false } = {}) {
       label.textContent = msg || 'Done';
-      pct(100); bar.setAttribute('aria-valuetext', label.textContent);
+      if (failed) bar.classList.add('failed'); else pct(100);
+      bar.setAttribute('aria-valuetext', label.textContent);
       live.textContent = label.textContent;
       s.head.lastChild.replaceWith(btn('Done', s.close, { class: 'primary-text' }));
       // With an action (open what was imported) the sheet stays until it is used or dismissed

@@ -2437,6 +2437,13 @@ test('Security: an oversized or broken hub list is reported and changes nothing'
     body = 'null';
     await H.syncHub(hb);
     assert(/valid JSON/.test(hb.error), 'and so is a list that is not an object');
+    // a link that can't be reached: plain wording, and the progress bar doesn't fill as if it worked
+    body = null; const fetchNow = window.fetch; window.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    try { await H.syncHub(hb, true); } finally { window.fetch = fetchNow; }
+    assert(/couldn’t be reached/.test(hb.error) && !/Failed to fetch/.test(hb.error), 'plain wording: ' + hb.error);
+    const bar = [...document.querySelectorAll('.sheet .progress')].pop(); assert(bar && bar.classList.contains('failed'), 'bar marked failed');
+    assert(!/Failed to fetch/.test(document.querySelector('.sheet')?.innerText || ''), 'no raw error in the sheet');
+    eq(bar.firstChild.style.width || '0%', '0%', 'bar not filled'); [...document.querySelectorAll('.sheet-head button')].filter(b => b.innerText.trim() === 'Done').pop()?.click(); await sleep(400);
     eq(state.scores.size, n0, 'no scores were added'); eq(Object.keys(hb.items).length, 0, 'and the hub has no items');
   } finally { window.fetch = realFetch; }
 });

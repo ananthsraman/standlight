@@ -262,5 +262,5 @@ export async function syncWithDrive() {
     if (!lib) await (await import('./db.js')).setSetting('lastSync', Date.now());
     ui.done(S.describe(stats) + (up.length ? ` · ${up.length} files uploaded` : ''));
     return stats;
-  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Sync failed — nothing was lost; try again'); throw e; }
+  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Sync failed — nothing was lost; try again', null, { failed: true }); throw e; }
 }
