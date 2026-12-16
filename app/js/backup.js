@@ -94,6 +94,7 @@ export async function buildBackupZip({ scoreIds = null, setlistIds = null, inclu
   const scoreSet = new Set(scores.map(s => s.id));
   const manifest = {
     format: BACKUP_FORMAT, version: BACKUP_VERSION, created: Date.now(), title, tombstones: scoreIds ? {} : await getTombstones(),
+    ...(scoreIds ? { kind: 'package' } : {}), // some scores sent to someone, not a whole library
     scores, bookmarks: Array.from(state.bookmarks.values()).filter(b => scoreSet.has(b.scoreId)),
     setlists: setlistIds ? setlistIds.map(id => state.setlists.get(id)) : (scoreIds ? [] : Array.from(state.setlists.values())),
     folders: scoreIds ? [] : Array.from(state.folders.values()),
@@ -149,12 +150,12 @@ export async function backupNow(target = 'share', { encrypt = false } = {}) {
 async function readZipStreaming(file, onFile, onProgress) {
   const { Unzip, UnzipInflate, UnzipPassThrough } = window.fflate;
   return new Promise(async (resolve, reject) => {
-    const pending = [];
+    const pending = []; let stop = false; // onFile returning 'stop' ends the reading early
     const uz = new Unzip(f => {
       const parts = [];
       const p = new Promise((res, rej) => {
         f.ondata = (e, data, final) => { if (e) return rej(e); parts.push(data); if (final) res(); };
-      }).then(() => onFile(f.name, parts));
+      }).then(async () => { if (await onFile(f.name, parts) === 'stop') stop = true; });
       pending.push(p);
       f.start();
     });
@@ -163,6 +164,7 @@ async function readZipStreaming(file, onFile, onProgress) {
     let read = 0;
     try {
       while (true) {
+        if (stop) { reader.cancel().catch(() => { }); break; }
         const { done, value } = await reader.read();
         if (done) { uz.push(new Uint8Array(0), true); break; }
         read += value.length; onProgress && onProgress(read, file.size);
@@ -174,6 +176,14 @@ async function readZipStreaming(file, onFile, onProgress) {
   });
 }
 
+// The manifest is the first entry of a Standlight file: read just that much (null if it isn't one)
+export async function peekManifest(file) {
+  let m = null;
+  await readZipStreaming(file, (name, parts) => { if (name === MANIFEST || name === LEGACY.manifest) { try { m = JSON.parse(new TextDecoder().decode(concat(parts))); } catch { } } return 'stop'; });
+  return m && [BACKUP_FORMAT, LEGACY.format].includes(m.format) ? m : null;
+}
+// Some scores someone sent (Send Folder, a setlist or score package) rather than a whole library: no settings and no deletion records
+export const isPackage = m => !!m && (m.kind === 'package' || (!(m.settings || []).length && !Object.keys(m.tombstones || {}).length && !(m.folders || []).length));
 export async function restoreBackup(file) {
   if (await isEncryptedBackup(file)) {
     let error = '';
@@ -184,7 +194,17 @@ export async function restoreBackup(file) {
       catch { error = "That password doesn't open this backup. Check it and try again."; }
     }
   }
-  const mode = await new Promise(res => {
+  // A package goes into the library as a copy: no Sync / Replace choice, which only make sense for a whole library
+  const peek = await peekManifest(file).catch(() => null);
+  const pkg = isPackage(peek);
+  const mode = pkg ? await new Promise(res => {
+    const n = (peek.scores || []).length;
+    const sh = sheet('Add to Library', h('div', { class: 'dlg' },
+      h('p', {}, h('b', {}, peek.title || file.name), ` · ${n === 1 ? '1 score' : n + ' scores'}, with folders, markings and bookmarks.`),
+      h('p', { class: 'small muted' }, 'They are added to your library as a copy. Nothing already here is removed.'),
+      h('div', { class: 'row end gap' }, btn('Cancel', () => { res(null); sh.close(); }), btn('Add', () => { res('merge'); sh.close(); }, { class: 'primary' }))),
+      { size: 'small', onClose: () => res(null) });
+  }) : await new Promise(res => {
     const sh = sheet('Restore Backup', h('div', { class: 'dlg' },
       h('p', {}, `Restore from “${file.name}” (${fmtBytes(file.size)})?`),
       h('div', { class: 'group' },
@@ -227,7 +247,7 @@ export async function restoreBackup(file) {
     for (const s of manifest.settings || []) if (mode === 'replace' || !['pins', 'presets', 'customStamps'].includes(s.key) || !state.settings[s.key]?.length) await db.put('settings', s);
     for (const m of [state.scores, state.bookmarks, state.setlists, state.folders, state.hubs, state.goals]) m.clear();
     await loadState();
-    ui.done(`Restored ${manifest.scores.length} scores, ${manifest.setlists.length} setlists`);
+    ui.done(pkg ? `Added ${manifest.scores.length === 1 ? '1 score' : manifest.scores.length + ' scores'}` : `Restored ${manifest.scores.length} scores, ${manifest.setlists.length} setlists`);
     notify('all');
   } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Restore failed'); }
 }

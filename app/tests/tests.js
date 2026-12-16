@@ -726,7 +726,7 @@ test('Full backup contains PDFs, markings, setlists and bookmarks', async () => 
   const pdfs = Object.keys(files).filter(n => n.startsWith('files/')); assert(pdfs.length >= man.scores.filter(s => !s.deletedAt).length - 2, 'files included: ' + pdfs.length);
   window.__backup = new File([blob], 'test.standlight');
 });
-test('Restore (merge) brings back a permanently deleted score with its PDF', async () => {
+test('Restore (merge) brings back a permanently deleted score with its PDF; a sent folder is added as a copy', async () => {
   const victim = state.scores.get(S1.id); await L.purgeScore(victim); assert(!state.scores.has(S1.id));
   const snaps0 = (await D.db.all('snapshots')).length;
   const B = await import('../js/backup.js'); const p = B.restoreBackup(window.__backup); await sleep(300);
@@ -734,6 +734,20 @@ test('Restore (merge) brings back a permanently deleted score with its PDF', asy
   assert(state.scores.has(S1.id), 'score back');
   const snaps = await D.db.all('snapshots'); assert(snaps.length > snaps0 && snaps.some(s => s.label === 'Before merging test.standlight'), 'a restore point was saved before merging'); assert(await D.getFileBlob(state.scores.get(S1.id).fileId), 'PDF back'); closeSheets();
   S1 = state.scores.get(S1.id);
+  // Send Folder: one file that the person receiving it adds as a copy, without the Sync / Replace choice of a whole backup
+  const E = await import('../js/export.js');
+  const sh = E.sendFolder('Zips/Band Book'); assert(sh && /2 scores in one file/.test(sh.body.textContent) && /one-time copy/.test(sh.body.textContent) && /hub keeps members up to date/.test(sh.body.textContent), 'says what is sent and how it differs from a hub'); sh.close(); await sleep(250);
+  const band = [...state.scores.values()].filter(s => s.path.startsWith('Zips/Band Book') && !s.deletedAt);
+  const pkg = new File([await B.buildBackupZip({ scoreIds: band.map(s => s.id), includeSettings: false, title: 'Band Book' })], 'Band Book.standlight');
+  const m = await B.peekManifest(pkg); eq(m.kind, 'package'); eq(m.scores.length, 2, 'the manifest is read from the start of the file');
+  assert(B.isPackage(m) && !B.isPackage(await B.peekManifest(window.__backup)), 'a whole-library backup is not a package');
+  assert(B.isPackage({ format: m.format, settings: [], tombstones: {}, folders: [], scores: [] }), 'score and setlist packages made before the marker count too');
+  const gone = band[0]; await L.purgeScore(gone); assert(!state.scores.has(gone.id));
+  const pr = B.restoreBackup(pkg); await sleep(300);
+  const dlg = [...document.querySelectorAll('.sheet')].pop();
+  eq(dlg.querySelector('h2').textContent, 'Add to Library'); assert(!dlg.querySelector('.gi.click'), 'no Sync / Merge / Replace choice');
+  [...dlg.querySelectorAll('button')].find(b => b.textContent.trim() === 'Add').click(); await pr; await sleep(300);
+  assert(state.scores.has(gone.id) && state.scores.get(gone.id).path === gone.path, 'the score is added back, in its folder'); assert(await D.getFileBlob(state.scores.get(gone.id).fileId), 'with its PDF'); closeSheets();
 });
 test('MusicXML scores survive backup and restore: source file, transposed copy, links, and transposing again', async () => {
   const X = await import('../js/musicxml.js'), B = await import('../js/backup.js');
