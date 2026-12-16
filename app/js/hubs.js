@@ -59,14 +59,21 @@ export async function renderHub(content, top, r) {
 }
 
 export async function subscribeFlow() {
-  const url = await promptDlg('Hub link', { placeholder: 'Google Drive, Dropbox or OneDrive folder link, or https://…/hub.json' });
+  // a link that isn't one stays in the box with the reason under it, so a small typo doesn't mean pasting it again
+  const url = await promptDlg('Hub link', { placeholder: 'Google Drive, Dropbox or OneDrive folder link, or https://…/hub.json', ok: 'Subscribe', autocapitalize: 'off', check: linkProblem });
   if (!url) return;
   return subscribeTo(url.trim());
+}
+const NOT_A_LINK = 'That doesn’t look like a folder link. Paste a Google Drive, Dropbox or OneDrive shared-folder link, or a hub.json address.';
+export async function linkProblem(url) {
+  if (!url) return 'No link entered';
+  const C = await import('./cloudhubs.js');
+  return /drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders\/|open\?id=)[\w-]+/.test(url) || C.detectLink(url) || /^https:\/\/\S+$/i.test(url) ? '' : NOT_A_LINK;
 }
 export async function subscribeTo(url) {
   const drive = url.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders\/|open\?id=)([\w-]+)/);
   const C = await import('./cloudhubs.js'); const cloud = C.detectLink(url);
-  if (!drive && !cloud && !/^https:\/\//i.test(url)) return toast('That doesn’t look like a folder link. Paste a Google Drive, Dropbox or OneDrive shared-folder link, or a hub.json address.', 6000);
+  if (!drive && !cloud && !/^https:\/\//i.test(url)) return toast(NOT_A_LINK, 6000);
   const hb = { id: uid('h_'), url, kind: drive ? 'drive' : cloud || 'url', driveId: drive?.[1], name: 'New Hub', items: {}, lastSync: 0, auto: true, createdAt: Date.now() };
   if (cloud && !C.hasToken(cloud)) return C.startSignIn(cloud, { action: 'subscribe', url }).catch(e => toast(e.message, 6000));
   try {

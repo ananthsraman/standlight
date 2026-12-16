@@ -237,17 +237,24 @@ export function confirmDlg(message, { ok = 'OK', danger = false, title = 'Confir
   });
 }
 
-export function promptDlg(title, { value = '', placeholder = '', ok = 'Save', multiline = false, suggestions = [], pick = false } = {}) {
+// check(text) may return (or resolve to) a problem; the dialog then stays open with the text kept and the problem shown under it
+export function promptDlg(title, { value = '', placeholder = '', ok = 'Save', multiline = false, suggestions = [], pick = false, check = null, autocapitalize = 'words' } = {}) {
   return new Promise(resolve => {
     let done = false;
-    const input = multiline ? h('textarea', { rows: 6, placeholder }) : h('input', { type: 'text', placeholder, autocapitalize: 'words' });
+    const input = multiline ? h('textarea', { rows: 6, placeholder }) : h('input', { type: 'text', placeholder, autocapitalize });
     input.value = value;
-    const submit = () => { done = true; s.close(); resolve(input.value.trim()); };
+    const problem = h('div', { class: 'small danger-text', role: 'alert', hidden: true });
+    input.addEventListener('input', () => { problem.hidden = true; });
+    const submit = async () => {
+      const v = input.value.trim(), why = check ? await check(v) : '';
+      if (why) { problem.textContent = why; problem.hidden = false; input.focus(); return; }
+      done = true; s.close(); resolve(v);
+    };
     // Return submits, and the key goes no further: the sheet closes and focus goes back to the button that opened it,
     // which the same key press would otherwise click, opening the dialog again
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !multiline && !e.isComposing) { e.preventDefault(); submit(); } });
     const sug = suggestions.length ? h('div', { class: 'chips' }, suggestions.map(v => h('button', { class: 'chip', onclick: () => { input.value = v; if (pick) submit(); else input.focus(); } }, v))) : null;
-    const s = sheet(title, h('div', { class: 'dlg' }, input, sug,
+    const s = sheet(title, h('div', { class: 'dlg' }, input, problem, sug,
       h('div', { class: 'row end gap' }, btn('Cancel', () => { done = true; s.close(); resolve(null); }), btn(ok, submit, { class: 'primary' }))),
       { size: 'small', right: h('span'), onClose: () => { if (!done) resolve(null); } });
     setTimeout(() => { input.focus(); input.select && input.select(); }, 60);

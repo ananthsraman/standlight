@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Subscribing to a hub: an empty box or a link that isn’t a folder link used to close the dialog and lose what was typed. The dialog now stays open with the text kept and the reason under it, and its button says Subscribe.
 - In a setlist, tapping a piece listed after a deleted score opened the piece after it. Rows for a deleted score or bookmark now say it is in Recently Deleted (or deleted permanently) and skipped when playing, tapping one opens Recently Deleted, and the header counts them apart ("4 items to play · 2 deleted") instead of a number that matched neither.
 - Joining a Google Drive hub with no API key and no Google sign-in set up says that a Google API key is needed and where it goes, instead of a general "Google Drive isn’t set up yet". The app can carry a built-in key (restricted to this site and to reading public Drive folders) so that members can join with no setup; a key in Settings is used instead of it.
 - Importing a zip or a folder no longer turns a README, LICENSE or similar text file into a score (a hub package has a README.txt). A text file picked on its own is still imported.
