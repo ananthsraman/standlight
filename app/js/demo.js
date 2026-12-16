@@ -47,6 +47,17 @@ export async function makeDemo() {
   const have = [...state.scores.values()].some(s => !s.deletedAt && (s.tags || []).includes('demo') && (s.path || '').startsWith('Demo/'));
   if (have) { const { go } = await import('./app.js'); go({ name: 'folder', path: 'Demo' }); return; }
   toast('Adding sample music…');
+  // a tap or key press while it builds means the person has moved on: at the end it then stays where they are
+  // instead of switching to the Demo folder under their finger (the toast says where the music went)
+  let moved = false; const mark = () => { moved = true; };
+  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, mark, true);
+  let built = false;
+  try { built = await buildDemo(); } finally { for (const ev of ['pointerdown', 'keydown']) document.removeEventListener(ev, mark, true); }
+  if (!built || moved) return;
+  const { go } = await import('./app.js');
+  go({ name: 'folder', path: 'Demo' });
+}
+async function buildDemo() {
   const { addPdf } = await import('./importer.js');
   const S = {};
   try {
@@ -55,7 +66,7 @@ export async function makeDemo() {
       Object.assign(sc, p.meta); await saveScore(sc); S[p.key] = sc;
       for (const [t, s, e] of p.marks || []) await saveBookmark({ id: uid('b_'), scoreId: sc.id, title: t, start: s, end: e, createdAt: Date.now() });
     }
-  } catch (e) { console.error(e); toast('Couldn’t build the demo library: ' + e.message, 5000); return; }
+  } catch (e) { console.error(e); toast('Couldn’t build the demo library: ' + e.message, 5000); return false; }
   // the full score and the trumpet part switch with the Related button
   await linkRelated(S.score, S.tromba, 'Full score', 'Trumpet part');
   const bm = (sc, title) => [...state.bookmarks.values()].find(x => x.scoreId === sc.id && x.title === title);
@@ -63,8 +74,7 @@ export async function makeDemo() {
     items: [{ type: 'score', id: S.tallis.id }, { type: 'score', id: S.prelude.id }, { type: 'bookmark', id: bm(S.clementi, 'I. Spiritoso')?.id }, { type: 'bookmark', id: bm(S.cello, 'Prélude')?.id },
       { type: 'bookmark', id: bm(S.tromba, 'III. Allegro assai (trumpet)')?.id }, { type: 'placeholder', title: 'Encore (TBD)' }].filter(x => x.type === 'placeholder' || x.id) });
   toast('Sample music added: Library › Demo', 4000);
-  const { go } = await import('./app.js');
-  go({ name: 'folder', path: 'Demo' });
+  return true;
 }
 
 // Demo pieces from early versions were placeholder music made up for the demo, not real music. Remove them for good,
