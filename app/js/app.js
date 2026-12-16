@@ -64,7 +64,7 @@ export function applyTheme() {
 
 function buildShell() {
   return h('div', { id: 'shell', onclick: e => { if (e.target.id === 'shell') toggleSidebar(false); } }, // tap the dimmed scrim to close the overlay sidebar
-    h('aside', { id: 'sidebar' },
+    h('aside', { id: 'sidebar', 'aria-label': 'Library' },
       h('div', { class: 'sb-head' },
         h('div', { class: 'logo' }, 'Stand', h('b', {}, 'light')),
         btn('Import', () => Lib.importSheet(currentFolder()), { icon: 'import', iconOnly: true, class: 'ghost' }),
@@ -103,7 +103,8 @@ export function back() { if (app.history.length) history.back(); }
 // ---------- Sidebar ----------
 function sbItem(label, ic, route, extra = {}) {
   const active = sameRoute(route, app.route);
-  const el = h('div', { class: 'sb-item' + (active ? ' active' : ''), onclick: () => go(route) },
+  // the highlighted item also says so to VoiceOver ('current page'), not only by colour
+  const el = h('div', { class: 'sb-item' + (active ? ' active' : ''), 'aria-current': active ? 'page' : null, onclick: () => go(route) },
     extra.tw || null,
     typeof ic === 'string' ? icon(ic, 20) : ic,
     h('span', { class: 'grow ellipsis' }, label),
