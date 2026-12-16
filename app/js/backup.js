@@ -143,7 +143,7 @@ export async function backupNow(target = 'share', { encrypt = false } = {}) {
     else { const ok = await saveFile(blob, name, 'Standlight Backup'); if (!ok) return; }
     await setSetting('lastBackup', Date.now());
     toast('Backup saved ✓');
-  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Backup failed'); }
+  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Backup failed', null, { failed: true }); }
 }
 
 // ---------- Restore (streaming unzip) ----------
@@ -249,7 +249,7 @@ export async function restoreBackup(file) {
     await loadState();
     ui.done(pkg ? `Added ${manifest.scores.length === 1 ? '1 score' : manifest.scores.length + ' scores'}` : `Restored ${manifest.scores.length} scores, ${manifest.setlists.length} setlists`);
     notify('all');
-  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Restore failed'); }
+  } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Restore failed', null, { failed: true }); }
 }
 function concat(parts) { const n = parts.reduce((a, p) => a + p.length, 0); const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
 
