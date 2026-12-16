@@ -323,7 +323,7 @@ function renderHome(content, top) {
           btn('Find Music', () => go({ name: 'imslp' }), { icon: 'globe' }),
           btn('Add Sample Music', () => import('./demo.js').then(m => m.makeDemo()), { icon: 'music' }),
           btn('Demo Tour', () => import('./tour.js').then(m => m.startTour()), { icon: 'play' }))),
-      quickTools());
+      quickTools({ empty: true }));
     return;
   }
   import('./app.js').then(a => { if (a.backupDue()) $('#home-banner')?.replaceChildren(h('div', { class: 'banner' }, icon('cloud'), h('div', { class: 'grow' }, h('b', {}, 'Time for a backup. '), `Last backup: ${fmtAgo(state.settings.lastBackup)}. Save your whole library to iCloud, a USB drive or Google Drive.`), btn('Back Up Now', () => go({ name: 'backup' }), { class: 'primary sm' }))); });
@@ -341,8 +341,9 @@ function renderHome(content, top) {
     h('div', { class: 'section-h' }, 'Recently Added'),
     collection(M.sortScores(all, 'added').slice(0, 12), { noSort: true }));
 }
-function quickTools() {
-  const t = (label, ic, fn) => h('button', { onclick: fn }, icon(ic, 20), label);
+// With no music yet, the welcome card above already offers Import, Sample Music and Demo Tour, so the row leaves them out
+function quickTools({ empty = false } = {}) {
+  const t = (label, ic, fn) => empty && ['Import', 'Sample Music', 'Demo Tour'].includes(label) ? null : h('button', { onclick: fn }, icon(ic, 20), label);
   return h('div', { class: 'quick' },
     t('Metronome', 'metronome', () => import('./tools.js').then(m => m.openTool('metronome'))),
     t('Tuner', 'tuner', () => import('./tools.js').then(m => m.openTool('tuner'))),

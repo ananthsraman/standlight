@@ -953,6 +953,13 @@ test('No reminders by default: the backup reminder is off until the user turns i
   (await import('../js/app.js')).go({ name: 'home' }); await sleep(300);
   eq(!!document.querySelector('#main .install-tip'), !!L.installBanner(), 'Home shows the tip when it applies');
   await sleep(2600); eq(!!document.querySelector('#main .install-tip'), !!L.installBanner(), 'still there later');
+  // An empty Home offers each start once: the Tools row leaves out what the welcome card already has (it showed them twice)
+  { const A = await import('../js/app.js'), had = state.scores; state.scores = new Map();
+    try { A.go({ name: 'library' }); await sleep(100); A.go({ name: 'home' }); await sleep(300);
+      const labels = [...document.querySelectorAll('#main button')].map(b => b.textContent.trim());
+      for (const x of ['Import', 'Sample Music', 'Demo Tour']) eq(labels.filter(l => l === x || l === (x === 'Import' ? 'Import Files' : x === 'Sample Music' ? 'Add Sample Music' : x)).length, 1, x + ' offered once: ' + labels.join(', '));
+      assert(labels.includes('Metronome'), 'the other tools stay');
+    } finally { state.scores = had; A.go({ name: 'library' }); await sleep(100); A.go({ name: 'home' }); await sleep(200); } }
   // Not now hides it for this launch only: nothing is saved, so it comes back next time
   const saved = JSON.stringify({ ...localStorage }), b = L.installBanner({ ios: true, standalone: false }); document.body.append(b);
   [...b.querySelectorAll('button')].find(x => /Not now/.test(x.textContent)).click();
