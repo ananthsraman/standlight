@@ -1952,6 +1952,18 @@ test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); wha
     const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); inp.dispatchEvent(ev);
     eq(await pr, 'Etudes', 'Return submits'); assert(ev.defaultPrevented, 'the Return key press stops at the text field');
     await sleep(250); assert(!document.querySelector('.sheet-wrap:not(.closing)'), 'the dialog is closed'); opener.remove(); }
+  // A hub link that isn't one keeps the dialog open with the text and the reason (it used to close and lose the text)
+  { const Hb = await import('../js/hubs.js'); let out = 'pending'; Hb.subscribeFlow().then(() => { out = 'done'; });
+    const box = () => document.querySelector('.sheet-wrap:not(.closing) input[placeholder^="Google Drive"]');
+    await until(box, 2000); const inp = box(), press = () => inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    eq(document.querySelector('.sheet .btn.primary').textContent.trim(), 'Subscribe', 'the button says what it does');
+    press(); await sleep(200); assert(/No link entered/.test(document.querySelector('.sheet [role=alert]').textContent), 'empty: says so');
+    inp.value = 'my band folder'; press(); await sleep(200);
+    assert(document.querySelector('.sheet-wrap:not(.closing)') && inp.value === 'my band folder', 'a bad link stays in the open dialog');
+    assert(/doesn’t look like a folder link/.test(document.querySelector('.sheet [role=alert]').textContent), 'with the reason under it');
+    inp.dispatchEvent(new Event('input')); assert(document.querySelector('.sheet [role=alert]').hidden, 'typing clears the reason');
+    eq(await Hb.linkProblem('https://example.com/hub.json'), '', 'a hub.json address is fine');
+    closeSheets(); await sleep(250); eq(out, 'done', 'closing the dialog ends the flow'); }
   const sh = U.sheet('Focus test', U.h('div', {}, U.h('button', { id: 'ft-a' }, 'A'), U.h('button', { id: 'ft-b' }, 'B')));
   await until(() => sh.panel.contains(document.activeElement), 2000); // focus moves on the next frame
   eq(sh.panel.getAttribute('role'), 'dialog'); eq(sh.panel.getAttribute('aria-modal'), 'true');

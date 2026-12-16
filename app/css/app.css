@@ -530,3 +530,4 @@ kbd { font: 12px ui-monospace, monospace; background: var(--bg3); border-radius:
 
 /* Read by VoiceOver, not shown */
 .sr-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.danger-text { color: var(--danger); margin-top: 6px; }
