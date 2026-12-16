@@ -1,7 +1,7 @@
 // Practice tools: metronome, tuner, drone, piano/pitch pipe, audio tracks, recorder, practice timer.
 // All are floating panels usable on top of a score, or full-size from the Tools page.
 import { state, saveScore, putFile, getFileBlob, setSetting, uid, db } from './db.js';
-import { h, icon, btn, menu, toast, sheet, promptDlg, $, $$, clamp, fmtDur, pickFiles } from './util.js';
+import { h, icon, btn, menu, toast, sheet, promptDlg, $, $$, clamp, fmtDur, pickFiles, micProblem } from './util.js';
 
 // ---------- Audio context ----------
 let ac = null;
@@ -283,7 +283,7 @@ async function openTuner() {
   try {
     setAudioSession('play-and-record');
     T.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch (e) { cents.textContent = 'Microphone access is needed for the tuner.'; return; }
+  } catch (e) { cents.textContent = micProblem(e); return; }
   const c = audio();
   const src = c.createMediaStreamSource(T.stream);
   T.an = c.createAnalyser(); T.an.fftSize = 4096; src.connect(T.an);
@@ -539,7 +539,7 @@ async function openRecorder(opts = {}) {
   async function startRec() {
     setAudioSession('play-and-record');
     try { R.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-    catch { return toast('Microphone permission is needed'); }
+    catch (e) { return toast(micProblem(e), 6000); }
     const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
     R.rec = new MediaRecorder(R.stream, mime ? { mimeType: mime } : undefined);
     R.chunks = []; R.rec.ondataavailable = e => e.data.size && R.chunks.push(e.data);

@@ -373,6 +373,12 @@ export function baseName(p) { const a = cleanPath(p).split('/'); return a[a.leng
 export function joinPath(...parts) { return cleanPath(parts.filter(Boolean).join('/')); }
 export function isUnder(path, folder) { path = cleanPath(path); folder = cleanPath(folder); return !folder || path === folder || path.startsWith(folder + '/'); }
 
+// Why the microphone didn't start, in the same words for every tool that uses it
+export function micProblem(e) {
+  if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') return 'Microphone access was not allowed. The browser’s settings for this site control microphone access.';
+  if (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError') return 'No microphone was found.';
+  return 'The microphone did not start' + (e?.name ? ` (${e.name}).` : '.');
+}
 export function titleFromFilename(name) {
   return name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
