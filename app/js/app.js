@@ -1,7 +1,7 @@
 // Standlight — app bootstrap, shell, sidebar and router.
 import { state, loadState, onChange, setSetting, requestPersistence, db, recallPlace, rememberPlace } from './db.js';
 import { h, icon, btn, menu, toast, updateChecker, announceUpdate, $, closeTopSheet, closeMenus, debounce,  hashColor, LABEL_COLORS, cleanPath, baseName, isUnder, promptDlg } from './util.js';
-import { childFolders, liveScores, scoresIn, categoryValues, trashedScores, createFolder, liveBookmarks } from './model.js';
+import { childFolders, liveScores, scoresIn, categoryValues, trashedScores, createFolder, liveBookmarks, allFolderPaths } from './model.js';
 import * as Lib from './library.js';
 import { itemsFromDataTransfer, importItems } from './importer.js';
 
@@ -25,7 +25,7 @@ async function boot() {
   renderSidebar();
   const place = recallPlace();
   const last = (() => { try { return JSON.parse(sessionStorage.getItem('fs.route')); } catch { return null; } })();
-  go(last || place.route || { name: 'home' }, { replace: true });
+  go(stillThere(last || place.route), { replace: true });
   import('./importer.js').then(I => { const r = I.interruptedImport(); if (r) toast(I.interruptedNotice(r), 10000); }).catch(() => {});
   // Reopen the score you had open, on the same page and setlist position (not when a link asked for something else)
   if (place.reader && !location.hash && !/[?&](code|error)=/.test(location.search)) restorePlace({ reader: place.reader }).catch(e => console.warn('resume', e));
@@ -91,6 +91,14 @@ export function toggleSidebar(force) {
   if (closed && hadFocus) { const to = document.querySelector('.topbar [aria-label="Sidebar"]'); if (to) to.focus(); else document.activeElement.blur(); }
 }
 
+// A remembered page whose folder, setlist or hub is gone since (deleted, or storage cleared) opens Home instead of an empty page
+export function stillThere(route) {
+  if (!route) return { name: 'home' };
+  const gone = route.name === 'folder' ? !!route.path && !allFolderPaths().has(cleanPath(route.path))
+    : route.name === 'setlist' ? !state.setlists.has(route.id)
+    : route.name === 'hub' ? !state.hubs.has(route.id) : false;
+  return gone ? { name: 'home' } : route;
+}
 export function currentFolder() { return app.route.name === 'folder' ? app.route.path || '' : ''; }
 
 export function go(route, opts = {}) {
@@ -268,7 +276,7 @@ export async function startMidi() {
 /** Go back to a remembered place: the library page, and the score that was open (page, bookmark, setlist position, list).
  *  Anything that no longer exists is skipped: a deleted score leaves you on the library page. */
 export async function restorePlace(place) {
-  if (place.route) go(place.route, { replace: true });
+  if (place.route) go(stillThere(place.route), { replace: true });
   const r = place.reader; if (!r) return false;
   const sc = state.scores.get(r.scoreId);
   if (!sc || sc.deletedAt) { rememberPlace({ reader: null }); return false; }
