@@ -1,6 +1,6 @@
 // Standlight — app bootstrap, shell, sidebar and router.
 import { state, loadState, onChange, setSetting, requestPersistence, db, recallPlace, rememberPlace } from './db.js';
-import { h, icon, btn, menu, toast, updateChecker, announceUpdate, $, closeTopSheet, closeMenus, debounce, isIOS, isStandalone, hashColor, LABEL_COLORS, cleanPath, baseName, isUnder, promptDlg } from './util.js';
+import { h, icon, btn, menu, toast, updateChecker, announceUpdate, $, closeTopSheet, closeMenus, debounce,  hashColor, LABEL_COLORS, cleanPath, baseName, isUnder, promptDlg } from './util.js';
 import { childFolders, liveScores, scoresIn, categoryValues, trashedScores, createFolder, liveBookmarks } from './model.js';
 import * as Lib from './library.js';
 import { itemsFromDataTransfer, importItems } from './importer.js';
@@ -50,9 +50,7 @@ async function boot() {
   setTimeout(async () => { try { const { autoSnapshot } = await import('./backup.js'); autoSnapshot(); } catch (e) { console.warn(e); } }, 6000);
   setTimeout(async () => { try { const P = await import('./pdf.js'), D = await import('./db.js'); await P.upgradeThumbs(D.state, D.saveScore); } catch (e) { console.warn(e); } }, 9000);
   setTimeout(async () => { try { (await import('./demo.js')).retireOldDemo(); } catch (e) { console.warn(e); } }, 4000);
-  if (isIOS() && !isStandalone() && !localStorage.getItem('fs.installHint')) {
-    toast('Tip: tap Share › “Add to Home Screen” to install Standlight as an app', 8000, { label: 'Got it', fn: () => localStorage.setItem('fs.installHint', '1') });
-  }
+  // The Add to Home Screen tip is a banner on Home (library.js installBanner), not a pop-up
   window.addEventListener('popstate', () => { if (!closeTopSheet() && app.history.length) { go(app.history.pop(), { back: true }); } });
 }
 

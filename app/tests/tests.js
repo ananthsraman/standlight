@@ -902,7 +902,22 @@ test('Placeholder pieces from early demos are removed for good, even from Recent
   const L = await import('../js/library.js'); await L.purgeScore(keep);
   await D.setSetting('oldDemoPurged', was || 0);
 });
-test('No reminders by default: the backup reminder is off until the user turns it on', async () => {
+test('No reminders by default: the backup reminder is off until the user turns it on; the Add to Home Screen tip stays until Standlight runs from the Home Screen', async () => {
+  const L = await import('../js/library.js');
+  assert(L.installBanner({ ios: true, standalone: false }), 'the tip shows in Safari on iPad or iPhone');
+  eq(L.installBanner({ ios: true, standalone: true }), null, 'not in the Home Screen app');
+  eq(L.installBanner({ ios: false, standalone: false }), null, 'not on other devices');
+  // Home shows it whenever it applies here (it does not time out like a pop-up)
+  (await import('../js/app.js')).go({ name: 'home' }); await sleep(300);
+  eq(!!document.querySelector('#main .install-tip'), !!L.installBanner(), 'Home shows the tip when it applies');
+  await sleep(2600); eq(!!document.querySelector('#main .install-tip'), !!L.installBanner(), 'still there later');
+  // Not now hides it for this launch only: nothing is saved, so it comes back next time
+  const saved = JSON.stringify({ ...localStorage }), b = L.installBanner({ ios: true, standalone: false }); document.body.append(b);
+  [...b.querySelectorAll('button')].find(x => /Not now/.test(x.textContent)).click();
+  assert(!b.isConnected, 'Not now hides it'); eq(L.installBanner({ ios: true, standalone: false }), null, 'hidden for the rest of this launch');
+  eq(JSON.stringify({ ...localStorage }), saved, 'nothing is saved');
+  L.__untuckInstall(); assert(L.installBanner({ ios: true, standalone: false }), 'back on the next launch');
+
   eq(D.DEFAULT_SETTINGS.backupReminderDays, 0, "default is off");
   const A = await import('../js/app.js'); const was = state.settings.backupReminderDays;
   await D.setSetting('backupReminderDays', 0); await D.setSetting('lastBackup', 0); eq(!!A.backupDue(), false, 'no banner when off');

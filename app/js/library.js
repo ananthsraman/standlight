@@ -1,6 +1,6 @@
 // Library views: home, folders (file-path browser), lists, setlists, bookmarks, categories, search, trash.
 import { state, db, saveScore, saveSetlist, saveBookmark, saveFolder, setSetting, uid, notify, newScore, putFile, getFileBlob, rememberPlace } from './db.js';
-import { h, icon, btn, menu, toast, sheet, confirmDlg, promptDlg, $, $$, fmtDur, fmtAgo, fmtBytes, cleanPath, parentPath, baseName, joinPath, isUnder, hashColor, LABEL_COLORS, count, norm, pickFiles, debounce, saveFile, safeOpen } from './util.js';
+import { h, icon, btn, menu, toast, sheet, confirmDlg, promptDlg, $, $$, fmtDur, fmtAgo, fmtBytes, cleanPath, parentPath, baseName, joinPath, isUnder, hashColor, LABEL_COLORS, count, norm, pickFiles, debounce, saveFile, safeOpen, isIOS, isStandalone } from './util.js';
 import * as M from './model.js';
 import { app, go, back, toggleSidebar, longPress, currentFolder } from './app.js';
 import { importItems, itemsFromFileList, itemsFromDataTransfer, ACCEPT_ALL } from './importer.js';
@@ -295,6 +295,17 @@ export function makeDropTarget(el, target) {
 }
 
 // ---------- Pages ----------
+// In Safari on iPad or iPhone, Home shows how to add Standlight to the Home Screen until it runs from there.
+// Not now hides it until Standlight is next opened; nothing is saved, so it comes back on the next launch.
+let installTucked = false;
+export function installBanner({ ios = isIOS(), standalone = isStandalone() } = {}) {
+  if (!ios || standalone || installTucked) return null;
+  const el = h('div', { class: 'banner install-tip', role: 'note' }, icon('share'),
+    h('div', { class: 'grow' }, h('b', {}, 'Add to Home Screen. '), 'In Safari: Share › Add to Home Screen. From the Home Screen, Standlight opens full-screen, works offline and keeps its storage.'),
+    btn('Not now', () => { installTucked = true; el.remove(); }, { class: 'sm ghost', title: 'Hidden until Standlight is opened again' }));
+  return el;
+}
+export function __untuckInstall() { installTucked = false; } // tests: a new launch
 function renderHome(content, top) {
   topbar(top, { title: 'Home' });
   const recent = (state.settings.recent || []).map(r => r.type === 'score' ? state.scores.get(r.id) : null).filter(s => s && !s.deletedAt).slice(0, 14);
@@ -302,7 +313,7 @@ function renderHome(content, top) {
   const all = M.liveScores();
   const banner = [];
   if (!all.length) {
-    content.replaceChildren(
+    content.replaceChildren(installBanner() || '',
       h('div', { class: 'empty' }, h('div', { class: 'logo' }, 'Stand', h('b', {}, 'light')),
         h('h3', {}, 'No music yet'),
         h('p', {}, 'Import PDFs, a zipped folder or a forScore backup.'),
@@ -316,7 +327,7 @@ function renderHome(content, top) {
     return;
   }
   import('./app.js').then(a => { if (a.backupDue()) $('#home-banner')?.replaceChildren(h('div', { class: 'banner' }, icon('cloud'), h('div', { class: 'grow' }, h('b', {}, 'Time for a backup. '), `Last backup: ${fmtAgo(state.settings.lastBackup)}. Save your whole library to iCloud, a USB drive or Google Drive.`), btn('Back Up Now', () => go({ name: 'backup' }), { class: 'primary sm' }))); });
-  content.replaceChildren(
+  content.replaceChildren(installBanner() || '',
     h('div', { id: 'home-banner' }),
     recent.length ? [h('div', { class: 'section-h' }, 'Recently Opened'), h('div', { class: 'hero' }, recent.map(s => scoreCard(s, { list: recent.map(x => x.id) })))] : null,
     (() => { const sls = [...state.setlists.values()].sort((a, b) => (b.playedAt || b.updatedAt || 0) - (a.playedAt || a.updatedAt || 0)).slice(0, 5);
