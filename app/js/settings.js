@@ -1,6 +1,6 @@
 // Settings page: grouped, searchable, every option explained in plain words.
 import { state, setSetting, DEFAULT_SETTINGS, storageEstimate, requestPersistence, db } from './db.js';
-import { h, icon, btn, toast, APP_VERSION, checkForUpdate, fmtBytes, fmtAgo, isIOS, isStandalone, confirmDlg, sheet } from './util.js';
+import { h, icon, btn, toast, APP_VERSION, checkForUpdate, fmtBytes, fmtAgo, isIOS, isStandalone, confirmDlg, sheet, BUILTIN_DRIVE_API_KEY } from './util.js';
 
 // Screen readers hear a setting's short label as its name and the explanation as its description, not all of it as the name
 let fid = 0;
@@ -72,7 +72,7 @@ export async function renderSettings(content, top) {
         'Setting up the direct connection below lets Standlight browse your whole Drive, import entire folder trees with their paths, back up straight to Drive and publish Shared Hubs.'),
         btn('How do I get these? (5 minutes, free)', driveHelp, { class: 'sm', icon: 'info' })),
       text('driveClientId', 'OAuth Client ID', 'Ends in .apps.googleusercontent.com', 'xxxxxxxx.apps.googleusercontent.com'),
-      text('driveApiKey', 'API key (optional)', 'Lets you subscribe to public shared Drive folders without signing in', 'AIza…'),
+      text('driveApiKey', 'API key (optional)', BUILTIN_DRIVE_API_KEY ? 'Joining public Drive hubs already works without one; a key here is used instead of the built-in one' : 'Lets you subscribe to public shared Drive folders without signing in', 'AIza…'),
     ]),
     group('Dropbox & OneDrive (Shared Hubs)', [
       h('div', { class: 'gi', style: { display: 'block' } }, h('div', { class: 'small' },
