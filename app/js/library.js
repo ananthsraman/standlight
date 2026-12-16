@@ -628,7 +628,8 @@ function renderSetlist(content, top, r) {
   });
   const entries = M.expandSetlist(sl);
   const totalDur = entries.reduce((a, e) => a + (e.score?.duration || 0), 0);
-  const info = h('div', { class: 'toolbar2' }, h('span', { class: 'muted small grow' }, count(entries.length, 'item') + (totalDur ? ` · total ${fmtDur(totalDur)}` : '') + (sl.date ? ` · ${sl.date}` : '') + (sl.smart ? ' · Smart setlist (updates automatically)' : ' · Drag ≡ to reorder')),
+  const skipped = sl.smart ? 0 : (sl.items || []).filter(it => (it.type === 'score' || it.type === 'bookmark') && !entries.some(e => e.item === it)).length;
+  const info = h('div', { class: 'toolbar2' }, h('span', { class: 'muted small grow' }, count(entries.length, 'item') + (skipped ? ` to play · ${skipped} deleted` : '') + (totalDur ? ` · total ${fmtDur(totalDur)}` : '') + (sl.date ? ` · ${sl.date}` : '') + (sl.smart ? ' · Smart setlist (updates automatically)' : ' · Drag ≡ to reorder')),
     btn((sl.noteLog || []).length ? `Notes (${sl.noteLog.length})` : 'Notes', () => setlistInfo(sl), { class: 'sm ghost', icon: 'info', title: 'Date, venue and notes for this setlist' }));
   if (!entries.length) { content.replaceChildren(info, empty('setlist', 'Empty setlist', sl.smart ? 'No scores match these rules yet.' : 'Add scores, bookmarks, a live folder or placeholders.')); return; }
   const list = h('div', { class: 'list' });
@@ -637,8 +638,12 @@ function renderSetlist(content, top, r) {
   } else {
     (sl.items || []).forEach((it, idx) => {
       let label, sub, onopen, thumb = null;
-      if (it.type === 'score') { const s = state.scores.get(it.id); if (!s || s.deletedAt) { label = '(missing score)'; } else { label = s.title; sub = subline(s); thumb = s.thumb; onopen = () => playSetlist(sl, entryIndexFor(sl, idx)); } }
-      else if (it.type === 'bookmark') { const b = state.bookmarks.get(it.id); const s = b && state.scores.get(b.scoreId); label = b ? b.title : '(missing bookmark)'; sub = s ? `Bookmark in ${s.title} · pp. ${b.start}–${b.end}` : ''; thumb = s?.thumb; onopen = () => playSetlist(sl, entryIndexFor(sl, idx)); }
+      // a deleted score stays in the setlist (restoring it brings it back) but is skipped when playing; the row says so
+      const gone = s => !s ? 'Deleted permanently, so it is skipped when playing' : s.deletedAt ? 'In Recently Deleted, so it is skipped when playing' : '';
+      if (it.type === 'score') { const s = state.scores.get(it.id); if (!s || s.deletedAt) { label = s ? s.title : '(deleted score)'; sub = gone(s); onopen = s ? () => go({ name: 'trash' }) : null; } else { label = s.title; sub = subline(s); thumb = s.thumb; onopen = () => playSetlist(sl, entryIndexFor(sl, idx)); } }
+      else if (it.type === 'bookmark') { const b = state.bookmarks.get(it.id); const s = b && state.scores.get(b.scoreId); label = b ? b.title : '(deleted bookmark)';
+        if (b && s && !s.deletedAt) { sub = `Bookmark in ${s.title} · pp. ${b.start}–${b.end}`; thumb = s.thumb; onopen = () => playSetlist(sl, entryIndexFor(sl, idx)); }
+        else { sub = b ? (s ? `Its score, ${s.title}, is in Recently Deleted, so it is skipped when playing` : 'Its score was deleted permanently, so it is skipped when playing') : 'Deleted, so it is skipped when playing'; onopen = s ? () => go({ name: 'trash' }) : null; } }
       else if (it.type === 'folder') { const n = M.scoresIn(it.id, it.recursive).length; label = baseName(it.id); sub = `Live folder · ${count(n, 'score')} · ${it.id}`; onopen = () => go({ name: 'folder', path: it.id }); }
       else { label = it.title; sub = 'Placeholder'; }
       const row = h('div', { class: 'lrow', 'data-idx': idx },
@@ -653,11 +658,10 @@ function renderSetlist(content, top, r) {
   }
   content.replaceChildren(info, list);
 }
-function entryIndexFor(sl, itemIdx) {
-  // map raw item index → expanded entry index
-  let n = 0;
-  for (let i = 0; i < itemIdx; i++) { const it = sl.items[i]; n += it.type === 'folder' ? M.scoresIn(it.id, it.recursive).length : 1; }
-  return n;
+export function entryIndexFor(sl, itemIdx) {
+  // the piece a row plays: items whose score is deleted aren't played, so rows and pieces don't line up one to one
+  const it = sl.items[itemIdx];
+  return Math.max(0, M.expandSetlist(sl).findIndex(e => e.item === it));
 }
 
 // Touch-friendly drag reordering by handle
