@@ -21,6 +21,15 @@ const STORES = {
 };
 
 let dbp = null;
+// Let a newer copy of the app upgrade (it closes this connection). When the storage itself is deleted under the
+// running app (website data cleared, another tab deleting it), the browser closes it too, and every read and save
+// after that fails: the app hears about it ('sl-storage-gone') instead of showing a blank reader and an empty library.
+export function watchDb(d) {
+  const gone = () => dispatchEvent(new CustomEvent('sl-storage-gone'));
+  d.onversionchange = e => { d.close(); if (e.newVersion === null) gone(); };
+  d.onclose = gone;
+  return d;
+}
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
@@ -37,7 +46,7 @@ function open() {
       }
     };
     req.onblocked = () => { const m = document.querySelector('#boot .small'); if (m) m.textContent = 'Finishing an update: Standlight is still open in another tab or window. It continues once that one is closed.'; };
-    req.onsuccess = () => { const d = req.result; d.onversionchange = () => d.close(); resolve(d); }; // let a newer copy of the app upgrade
+    req.onsuccess = () => resolve(watchDb(req.result));
     req.onerror = () => reject(req.error);
   });
   return dbp;
