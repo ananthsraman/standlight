@@ -82,7 +82,7 @@ function spotDialog(name, start, goal) {
       h('div', { class: 'row gap' }, h('label', { class: 'field grow' }, 'Start tempo — slow enough to play it perfectly', a), h('label', { class: 'field grow' }, 'Goal tempo', g)),
       h('div', { class: 'row gap end' }, btn('Cancel', () => sh.close()), btn('Create Spot', ok, { class: 'primary' }))),
       { size: 'small', onClose: () => { if (!done) res(null); } });
-    t.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+    t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } });
     setTimeout(() => { t.focus(); t.select(); }, 50);
   });
 }

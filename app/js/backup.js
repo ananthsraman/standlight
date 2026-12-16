@@ -75,7 +75,7 @@ export function passwordDlg({ title, confirm = false, note = '', error = '' }) {
       if (!p1.value) return p1.focus();
       done = true; s.close(); resolve(p1.value);
     };
-    for (const i of [p1, p2].filter(Boolean)) i.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    for (const i of [p1, p2].filter(Boolean)) i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } });
     const s = sheet(title, h('div', { class: 'dlg' }, note ? h('p', { class: 'small muted' }, note) : null, p1, p2, msg,
       h('div', { class: 'row end gap' }, btn('Cancel', () => { done = true; s.close(); resolve(null); }), btn(confirm ? 'Encrypt' : 'Unlock', submit, { class: 'primary' }))),
       { size: 'small', right: h('span'), onClose: () => { if (!done) resolve(null); } });
