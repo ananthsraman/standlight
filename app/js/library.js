@@ -122,7 +122,7 @@ function wireItem(el, s, ctx) {
   el.setAttribute('aria-label', [s.title, s.composers?.join(', ')].filter(Boolean).join(', '));
   el.addEventListener('click', () => {
     if (sel.on) { sel.ids.has(s.id) ? sel.ids.delete(s.id) : sel.ids.add(s.id); refreshSelection(); return; }
-    openScore(s.id, { list: ctx.list, listTitle: ctx.listTitle });
+    openScore(s.id, { list: ctx.list, listTitle: ctx.listTitle, browse: true });
   });
   el.addEventListener('contextmenu', e => { e.preventDefault(); scoreMenu(el, s, ctx); });
   longPress(el, () => scoreMenu(el, s, ctx));
@@ -191,7 +191,7 @@ export async function convertDialog(s) {
 
 export function scoreMenu(anchor, s, ctx = {}) {
   menu(anchor, [
-    { label: 'Open', icon: 'book', fn: () => openScore(s.id, { list: ctx.list }) },
+    { label: 'Open', icon: 'book', fn: () => openScore(s.id, { list: ctx.list, browse: true }) },
     { label: 'Edit Info', icon: 'info', fn: () => editScore(s) },
     { label: s.favorite ? 'Unfavorite' : 'Favorite', icon: 'star', fn: async () => { s.favorite = !s.favorite; await saveScore(s); } },
     { label: 'Move to Folder…', icon: 'folder', fn: () => moveScores([s.id]) },

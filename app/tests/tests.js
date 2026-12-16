@@ -437,9 +437,21 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   const U = await import('../js/util.js'); const nT = document.querySelectorAll('.toast').length; U.toast('Hub: 1 new score'); eq(document.querySelectorAll('.toast').length, nT, 'background messages stay hidden');
   Vw.goPage(Vw.V.range[1]); await sleep(400);
   const hint = document.querySelector('.next-hint'); assert(hint, 'hint on the last page'); eq(hint.textContent, 'Next: Intermission → ' + S2.title);
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(900);
-  eq(Vw.V.score.id, S2.id, 'turned on to the next piece'); eq(Vw.V.perform, true, 'stays on for the whole setlist');
+  const right = async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(900); };
+  // a stray turn at the end doesn't move on: the first turn past the last page stays, the second opens the next piece
+  await right(); eq(Vw.V.score.id, S1.id, 'one turn past the end stays in the piece');
+  await Vw.prev(); await sleep(400); await Vw.next(); await sleep(400); await right(); eq(Vw.V.score.id, S1.id, 'turning back in between starts over');
+  await right(); eq(Vw.V.score.id, S2.id, 'a second turn moves on to the next piece'); eq(Vw.V.perform, true, 'stays on for the whole setlist');
   Vw.goPage(Vw.V.range[1]); await sleep(400); eq(document.querySelector('.next-hint')?.textContent, 'Last piece');
+  await Vw.closeViewer();
+  // opened by tapping it in a folder: turning past the end stays in the score however often
+  await Vw.openScore(S1.id, { list: [S1.id, S2.id], listTitle: 'Perform', browse: true }); await sleep(500);
+  await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); await right(); await right();
+  eq(Vw.V.score.id, S1.id, 'a score opened from a folder stays put at its end'); eq(Vw.V.page, Vw.V.range[1]);
+  await Vw.closeViewer();
+  // Play All: a related part that isn't in the list keeps the list position (it went back to the first item)
+  await Vw.openScore(S2.id, { list: [S1.id, S2.id], listTitle: 'Perform' }); await sleep(500); eq(Vw.V.playlist.index, 1);
+  await Vw.openScore(S1.id, { list: [S2.id, S2.id], index: 1 }); await sleep(400); eq(Vw.V.playlist.index, 1, 'position kept for a score not in the list');
   await Vw.closeViewer(); await D.setSetting('twoUp', 'auto');
 });
 test('Next-page preview: off by default; when on, the next page\'s first line shows under the current page', async () => {

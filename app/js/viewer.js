@@ -22,7 +22,7 @@ export async function openScore(id, ctx = {}) {
   Object.assign(V, {
     open: true, score, ctx, page: 0, half: 0, zoom: 1, panX: 0, panY: 0, scrollY: 0,
     sizes: new Map(), anns: new Map(), chrome: !state.settings.stageLock && !perform, perform, stageUnlocked: false, annotating: false, token: 0, linkReturn: null,
-    sessionStart: Date.now(), activeMs: 0, lastActive: Date.now(), beatCount: 0, autoscroll: 0,
+    sessionStart: Date.now(), activeMs: 0, lastActive: Date.now(), beatCount: 0, autoscroll: 0, _endTap: 0,
   });
   // Range (bookmark)
   V.range = [0, score.pages.length - 1];
@@ -38,7 +38,7 @@ export async function openScore(id, ctx = {}) {
     const sl = state.setlists.get(ctx.setlist);
     if (sl) { V.playlist = { title: sl.title, items: expandSetlist(sl).map(e => ({ kind: e.kind, scoreId: e.score?.id, bookmarkId: e.bookmark?.id, title: e.title })), index: ctx.index || 0, setlistId: sl.id }; }
   } else if (ctx.list && ctx.list.length > 1) {
-    V.playlist = { title: ctx.listTitle || 'List', items: ctx.list.map(i => ({ kind: 'score', scoreId: i, title: state.scores.get(i)?.title })), index: Math.max(0, ctx.list.indexOf(id)) };
+    V.playlist = { title: ctx.listTitle || 'List', items: ctx.list.map(i => ({ kind: 'score', scoreId: i, title: state.scores.get(i)?.title })), index: ctx.list.includes(id) ? ctx.list.indexOf(id) : (ctx.index || 0) };
   }
   score.openedAt = Date.now(); score.playCount = (score.playCount || 0) + 1;
   saveScore(score); pushRecent('score', id);
@@ -240,7 +240,7 @@ function rememberReader() {
   if (!V.open || !V.score) return;
   rememberPlace({ reader: { scoreId: V.score.id, page: V.page, half: V.half || 0, bookmark: V.ctx?.bookmark || null,
     setlist: V.playlist?.setlistId || null, index: V.playlist?.setlistId ? V.playlist.index : null,
-    list: !V.playlist?.setlistId && V.ctx?.list ? V.ctx.list : null, listTitle: V.ctx?.listTitle || null, perform: !!V.perform } });
+    list: !V.playlist?.setlistId && V.ctx?.list ? V.ctx.list : null, listTitle: V.ctx?.listTitle || null, browse: !!V.ctx?.browse, perform: !!V.perform } });
 }
 
 // The first line of the next page, shown in a strip under the current one. It isn't a page slot, so taps,
@@ -439,7 +439,7 @@ async function runButton(B) {
 
 // ---------- Navigation ----------
 export async function goPage(i, dir = 0) {
-  i = clamp(i, V.range[0], V.range[1]);
+  i = clamp(i, V.range[0], V.range[1]); V._endTap = 0;
   if (state.settings.scrollMode && V.mode === 'scroll') {
     V.page = i;
     const slot = slotFor(i); if (slot) V.stage.scrollTo({ top: slot.offsetTop - scrollTopPad(V.chrome), behavior: Math.abs(dir) > 0 ? scrollBehavior() : 'auto' });
@@ -452,6 +452,7 @@ export async function goPage(i, dir = 0) {
 export async function next() {
   if (V.annotating) return;
   const mode = V.mode;
+  if (V._endTap === -1) V._endTap = 0; // a turn the other way cancels an armed edge turn
   V.beatCount = 0;
   if (mode === 'scroll') { V.stage.scrollBy({ top: innerHeight * 0.82, behavior: scrollBehavior() }); maybeAdvanceAtEnd(); return; }
   const sp = V.specs?.[0];
@@ -464,7 +465,7 @@ export async function next() {
   if (V.page + step <= V.range[1]) return goPage(V.page + step, 1);
   if (mode === 'two' && V.page + 1 <= V.range[1]) return goPage(V.page + 1, 1);
   if (leaveBookmark(1)) return goPage(V.page + 1, 1);
-  return nextItem();
+  return pastEdge(1);
 }
 // A bookmark (e.g. one movement of a book) shouldn't trap you: outside a setlist, turning past its last
 // page simply carries on into the rest of the book (a forScore complaint).
@@ -478,6 +479,7 @@ function leaveBookmark(dir) {
 export async function prev() {
   if (V.annotating) return;
   const mode = V.mode;
+  if (V._endTap === 1) V._endTap = 0;
   V.beatCount = 0;
   if (mode === 'scroll') { V.stage.scrollBy({ top: -innerHeight * 0.82, behavior: scrollBehavior() }); return; }
   const sp = V.specs?.[0];
@@ -490,13 +492,28 @@ export async function prev() {
   if (V.page - step >= V.range[0]) return goPage(V.page - step, -1);
   if (V.page > V.range[0]) return goPage(V.range[0], -1);
   if (leaveBookmark(-1)) return goPage(V.page - 1, -1);
-  return prevItem();
+  return pastEdge(-1);
 }
 function maybeAdvanceAtEnd() {
   const st = V.stage;
   if (st.scrollTop + st.clientHeight >= st.scrollHeight - 4) {
-    if (V._endTap) { V._endTap = false; nextItem(); } else { V._endTap = true; if (V.playlist) say('End of score — turn again for next'); }
-  } else V._endTap = false;
+    pastEdge(1);
+  } else V._endTap = 0;
+}
+// Turning past the last (or first) page. A score opened by tapping it in the library, a folder or Home stays put:
+// the folder is only there for the position menu. In a setlist or Play All, the first turn past the edge names what
+// comes next and only a second turn opens it, so a stray turn at the end doesn't land in another piece.
+function neighbour(pl, dir) {
+  let i = pl.index + dir;
+  while (i >= 0 && i < pl.items.length && pl.items[i].kind === 'placeholder') i += dir;
+  return i >= 0 && i < pl.items.length ? pl.items[i] : null;
+}
+function pastEdge(dir) {
+  const pl = V.ctx?.browse ? null : V.playlist, to = pl && neighbour(pl, dir);
+  if (!to) { V._endTap = 0; flashEdge(dir); say(dir > 0 ? (pl ? 'End of ' + pl.title : 'End of score') : 'Start of score', 1500); return; }
+  if (V._endTap === dir) { V._endTap = 0; return dir > 0 ? nextItem() : prevItem(); }
+  V._endTap = dir; flashEdge(dir);
+  say(dir > 0 ? `End of score. The next turn opens ${to.title}` : `Start of score. Turning back again opens ${to.title}`, 2500);
 }
 async function nextItem() {
   const pl = V.playlist;
@@ -899,6 +916,7 @@ async function switchToRelated(r) {
   const frac = sc.pages.length > 1 ? V.page / (sc.pages.length - 1) : 0;
   const page = twin ? twin.start - 1 : Math.round(frac * Math.max(0, r.pages.length - 1));
   const ctx = { ...V.ctx, page }; delete ctx.bookmark;
+  if (!ctx.setlist && V.playlist) ctx.index = V.playlist.index; // the part isn't in the list: keep the list position
   await openScore(r.id, ctx);
   toast(twin ? `${r.title} · ${twin.title}` : `${r.title} · p.${page + 1}`, 1800);
 }
