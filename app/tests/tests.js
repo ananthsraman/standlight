@@ -1123,6 +1123,8 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
       if (g.getAttribute('role') !== 'group' || !g.getAttribute('aria-label')) bad.push(where + ': unnamed choice row ' + g.outerHTML.slice(0, 90));
       for (const b of g.querySelectorAll('button')) if (b.getAttribute('aria-pressed') !== String(b.classList.contains('on'))) bad.push(where + ': choice without its state ' + b.outerHTML.slice(0, 90)); } };
   for (const r of [{ name: 'home' }, { name: 'folder', path: 'Demo Tour' }, { name: 'setlists' }, { name: 'dashboard' }, { name: 'backup' }, { name: 'settings' }, { name: 'imslp' }, { name: 'hubs' }]) { A.go(r); await sleep(300); scan(r.name); }
+  // the Practice Goal sheet: its number and pop-ups each have a name
+  A.go({ name: 'dashboard' }); await sleep(300); [...document.querySelectorAll('button')].find(b => b.textContent.includes('New Goal')).click(); await sleep(300); scan('practice goal'); [...document.querySelectorAll('.sheet-head button')].pop().click(); await sleep(250);
   A.go({ name: 'setlists' }); await sleep(300);
   eq([...document.querySelectorAll('#sidebar [aria-current=page]')].map(e => e.textContent.trim().replace(/\d+$/, '')), ['All Setlists'], 'the sidebar says which page is open');
   eq(document.getElementById('sidebar').getAttribute('aria-label'), 'Library', 'the sidebar is named'); A.go({ name: 'home' }); await sleep(200);
