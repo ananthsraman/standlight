@@ -2,10 +2,12 @@
 // publish/sync hubs. Uses Google Identity Services (OAuth token) + Drive REST v3.
 // Needs a free OAuth Client ID (and API key for public hubs) — see Settings › Google Drive.
 import { state, setSetting, scoreFileIds } from './db.js';
-import { h, icon, btn, toast, sheet, promptDlg, joinPath, cleanPath } from './util.js';
+import { h, icon, btn, toast, sheet, promptDlg, joinPath, cleanPath, BUILTIN_DRIVE_API_KEY } from './util.js';
 import { addPdf, importItems, progressUI } from './importer.js';
 
 const API = 'https://www.googleapis.com/drive/v3';
+// The key for reading public (link-shared) folders: the user's own, else the built-in one (util.js)
+export const driveApiKey = () => state.settings.driveApiKey || BUILTIN_DRIVE_API_KEY;
 const SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
 let token = null, tokenExp = 0, gisLoaded = null;
 
@@ -31,7 +33,7 @@ async function api(path, opts = {}, auth = true) {
   const url = new URL(path.startsWith('http') ? path : API + path);
   const headers = { ...(opts.headers || {}) };
   if (auth && token) headers.Authorization = 'Bearer ' + token;
-  else if (state.settings.driveApiKey) url.searchParams.set('key', state.settings.driveApiKey);
+  else if (driveApiKey()) url.searchParams.set('key', driveApiKey());
   const r = await fetch(url, { ...opts, headers });
   if (r.status === 401 && auth) { token = null; await signIn(); return api(path, opts, auth); }
   if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error.message; } catch { } throw new Error(m); }
@@ -61,7 +63,11 @@ async function download(id, auth = true) { const r = await api(`/files/${id}?alt
 // Public (link-shared) folder, used by Drive hubs. Uses the token if signed in, else the API key.
 export async function listPublicTree(folderId) {
   const auth = !!token;
-  if (!auth && !state.settings.driveApiKey) { await signIn(); }
+  if (!auth && !driveApiKey()) {
+    // No key to read a public folder with: signing in works if Google sign-in is set up; otherwise say what is missing
+    if (!state.settings.driveClientId) throw new Error('Reading a shared Google Drive folder needs a Google API key, and this copy of Standlight has none (Settings › Google Drive › API key)');
+    await signIn();
+  }
   const meta = await api(`/files/${folderId}?fields=name&supportsAllDrives=true`, {}, !!token);
   const files = await walk(folderId, '', !!token, []);
   return { name: meta.name, files };

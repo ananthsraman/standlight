@@ -1024,8 +1024,20 @@ test('Security: app page has a strict Content Security Policy', async () => {
   assert(!/<script>(?!\s*<\/script>)/.test(html) && !/\son[a-z]+=/.test(html), 'no inline scripts or handlers');
 });
 // ---------------- Dropbox & OneDrive hubs (mocked APIs) ----------------
-test('Cloud hubs: link detection, PKCE, share encoding, safe names', async () => {
+test('Cloud hubs: link detection, PKCE, share encoding, safe names; joining a Drive hub without a key says what is missing', async () => {
   const C = await import('../js/cloudhubs.js');
+  // Public Drive folders are read with the key in Settings, else the one built into the app; with neither (and no
+  // Google sign-in set up) the message names the missing key, not a general "not set up"
+  { const Dr = await import('../js/drive.js'), U = await import('../js/util.js'); const k0 = state.settings.driveApiKey, c0 = state.settings.driveClientId;
+    try {
+      await D.setSetting('driveApiKey', 'AIza-own'); eq(Dr.driveApiKey(), 'AIza-own', "the user's own key is used first");
+      await D.setSetting('driveApiKey', ''); eq(Dr.driveApiKey(), U.BUILTIN_DRIVE_API_KEY, 'else the built-in one');
+      if (!U.BUILTIN_DRIVE_API_KEY) {
+        await D.setSetting('driveClientId', '');
+        let msg = ''; try { await Dr.listPublicTree('folder123'); } catch (e) { msg = e.message; }
+        assert(/needs a Google API key/.test(msg) && /Settings › Google Drive › API key/.test(msg), 'joining says a key is needed and where it goes: ' + msg);
+      }
+    } finally { await D.setSetting('driveApiKey', k0 || ''); await D.setSetting('driveClientId', c0 || ''); } }
   eq(C.detectLink('https://www.dropbox.com/scl/fo/abc123/xyz?rlkey=k&dl=0'), 'dropbox'); eq(C.detectLink('https://1drv.ms/f/s!AbCd'), 'onedrive');
   eq(C.detectLink('https://contoso-my.sharepoint.com/:f:/g/personal/x/Eab'), 'onedrive'); eq(C.detectLink('https://dropbox.com.evil.test/scl/fo/x'), null); eq(C.detectLink('http://www.dropbox.com/scl/fo/x'), null);
   eq(await C.pkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', 'RFC 7636 example');

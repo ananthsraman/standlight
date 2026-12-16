@@ -432,6 +432,10 @@ export function pickFiles({ accept = '', multiple = true, directory = false, cap
 }
 
 export function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+// A Google API key built into the app lets members join a public Google Drive hub with no setup and no sign-in. It is
+// meant to be public: restricted in Google Cloud to this site and to the Drive API, which can only read files shared
+// with "anyone with the link". Empty until one is made; a key in Settings › Google Drive is used instead.
+export const BUILTIN_DRIVE_API_KEY = '';
 export function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 
 export function escapeHtml(s) { return (s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
