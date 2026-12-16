@@ -260,11 +260,23 @@ test('Aliases: one score shows in several folders without copying', async () => 
   S1.aliases = ['Lessons/This Week']; await D.saveScore(S1);
   assert(M.scoresIn('Lessons/This Week').some(s => s.id === S1.id)); assert(M.scoresIn('Brass/Trumpet/Etudes').some(s => s.id === S1.id));
 });
-test('Setlist expands scores, bookmarks, placeholders and folders', async () => {
+test('Setlist expands scores, bookmarks, placeholders and folders; a deleted score is skipped and says so', async () => {
   const b = { id: D.uid('b_'), scoreId: S1.id, title: 'Study 1 — B section', start: 2, end: 3, createdAt: Date.now() }; await D.saveBookmark(b);
   const sl = { id: D.uid('l_'), title: 'Lesson', items: [{ type: 'score', id: S1.id }, { type: 'bookmark', id: b.id }, { type: 'placeholder', title: 'Sight-reading' }, { type: 'folder', id: 'Zips/Band Book', recursive: true }] };
   await D.saveSetlist(sl); window.__sl = sl;
   const ex = M.expandSetlist(sl); eq(ex.map(e => e.kind), ['score', 'bookmark', 'placeholder', 'score', 'score']);
+  // A score in Recently Deleted stays in a setlist but is skipped when playing: its row says so, the header counts it
+  // apart, and tapping a row after it still plays that row's piece (it used to play the next one)
+  const gone = (await I.addPdf(await makePdf(1, 'Gone'), { name: 'Gone Piece.pdf', path: 'Setlist Deleted Test' })).score;
+  const after = (await I.addPdf(await makePdf(1, 'After'), { name: 'After Piece.pdf', path: 'Setlist Deleted Test' })).score;
+  const sl2 = { id: D.uid('l_'), title: 'With a deleted piece', items: [{ type: 'score', id: S1.id }, { type: 'score', id: gone.id }, { type: 'score', id: after.id }] };
+  await D.saveSetlist(sl2); gone.deletedAt = Date.now(); await D.saveScore(gone);
+  eq(M.expandSetlist(sl2)[L.entryIndexFor(sl2, 2)].score.id, after.id, 'the row after a deleted score plays its own piece');
+  const A = await import('../js/app.js'); A.go({ name: 'setlist', id: sl2.id }); await sleep(300);
+  const rows = [...document.querySelectorAll('#main .lrow')];
+  assert(/Gone Piece/.test(rows[1].textContent) && /In Recently Deleted, so it is skipped when playing/.test(rows[1].textContent), 'the deleted row says why: ' + rows[1].textContent);
+  assert(/2 items to play · 1 deleted/.test(document.querySelector('#main .toolbar2').textContent), 'the header counts it apart: ' + document.querySelector('#main .toolbar2').textContent);
+  A.go({ name: 'home' }); state.setlists.delete(sl2.id); await D.db.del('setlists', sl2.id);
 });
 test('Duplicate finder merges identical files into one score with aliases', async () => {
   const bytes = await makePdf(1, 'Twin');
