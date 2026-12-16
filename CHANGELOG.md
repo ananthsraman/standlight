@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- With microphone access turned down, the tuner said only that access was needed and the recorder that permission was needed. Both now say access was not allowed and that the browser’s settings for this site control it, and say so separately when there is no microphone.
 - With no music yet, Home showed Import, Sample Music and Demo Tour twice: in the welcome card and again in the Tools row under it. The Tools row now leaves those three out until there is music.
 - Subscribing to a hub: an empty box or a link that isn’t a folder link used to close the dialog and lose what was typed. The dialog now stays open with the text kept and the reason under it, and its button says Subscribe.
 - In a setlist, tapping a piece listed after a deleted score opened the piece after it. Rows for a deleted score or bookmark now say it is in Recently Deleted (or deleted permanently) and skipped when playing, tapping one opens Recently Deleted, and the header counts them apart ("4 items to play · 2 deleted") instead of a number that matched neither.

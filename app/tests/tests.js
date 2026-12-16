@@ -1358,7 +1358,11 @@ test('Score Info opens for downloaded PDFs and MusicXML scores', async () => {
 test('Escape in the library closes the menu, then the tool panel, then the sheet', async () => {
   const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   const T = await import('../js/tools.js'), L = await import('../js/library.js');
-  L.editScore(S1); await sleep(250); T.openTool('tuner'); await sleep(150);
+  // With microphone access turned down, the tuner says so and where it is set (it only said access was needed)
+  const gum = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
+  try { L.editScore(S1); await sleep(250); T.openTool('tuner'); await sleep(150); } finally { navigator.mediaDevices.getUserMedia = gum; }
+  assert(/not allowed\. The browser’s settings for this site control microphone access/.test(document.querySelector('.fpanel').textContent), 'the tuner says why and where: ' + document.querySelector('.fpanel').textContent.slice(0, 200));
+  eq(U.micProblem({ name: 'NotFoundError' }), 'No microphone was found.', 'no microphone is told apart');
   U.menu(document.body, [{ label: 'One', fn: () => {} }]); await sleep(50);
   esc(); await sleep(100);
   assert(!document.querySelector('.popmenu'), 'menu closed first'); assert(document.querySelector('.fpanel'), 'panel still open'); assert(document.querySelector('.sheet-wrap'), 'sheet still open');
