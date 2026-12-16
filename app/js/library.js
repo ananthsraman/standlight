@@ -673,25 +673,25 @@ export function makeSortable(list, onMove) {
 // Smart setlist editor
 export function editSmart(sl) {
   const smart = structuredClone(sl?.smart || { match: 'all', rules: [{ field: 'path', op: 'is', value: '' }], sort: 'title' });
-  const title = h('input', { type: 'text', value: sl?.title || '', placeholder: 'Smart setlist name' });
+  const title = h('input', { type: 'text', value: sl?.title || '', placeholder: 'Smart setlist name', 'aria-label': 'Name' });
   const rulesBox = h('div', { class: 'col gap' });
   const preview = h('div', { class: 'small muted' });
   const draw = () => {
     rulesBox.replaceChildren(...smart.rules.map((r, i) => {
-      const f = h('select', { onchange: e => { r.field = e.target.value; upd(); } }, M.RULE_FIELDS.concat([['text', 'Any text']]).map(([k, l]) => h('option', { value: k, selected: r.field === k }, l)));
-      const op = h('select', { style: { maxWidth: '110px' }, onchange: e => { r.op = e.target.value; upd(); } }, [['is', 'is / has'], ['not', 'is not'], ['lt', 'less than']].map(([k, l]) => h('option', { value: k, selected: r.op === k }, l)));
+      const f = h('select', { 'aria-label': `Rule ${i + 1}: what to check`, onchange: e => { r.field = e.target.value; upd(); } }, M.RULE_FIELDS.concat([['text', 'Any text']]).map(([k, l]) => h('option', { value: k, selected: r.field === k }, l)));
+      const op = h('select', { 'aria-label': `Rule ${i + 1}: comparison`, style: { maxWidth: '110px' }, onchange: e => { r.op = e.target.value; upd(); } }, [['is', 'is / has'], ['not', 'is not'], ['lt', 'less than']].map(([k, l]) => h('option', { value: k, selected: r.op === k }, l)));
       const listId = 'dl' + i;
       const sugg = r.field === 'path' ? [...M.allFolderPaths()] : r.field === 'composer' ? M.categoryValues('composers').map(x => x[0]) : r.field === 'genre' ? M.categoryValues('genres').map(x => x[0]) : r.field === 'tag' ? M.categoryValues('tags').map(x => x[0]) : r.field === 'label' ? M.categoryValues('labels').map(x => x[0]) : r.field === 'setlist' ? [...state.setlists.values()].map(s => s.title) : [];
-      const v = h('input', { type: 'text', value: r.value ?? '', list: listId, oninput: e => { r.value = e.target.value; upd(); } });
-      return h('div', { class: 'row gap' }, f, op, v, h('datalist', { id: listId }, sugg.map(x => h('option', { value: x }))), btn('Remove', () => { smart.rules.splice(i, 1); draw(); upd(); }, { icon: 'close', iconOnly: true, class: 'ghost' }));
+      const v = h('input', { type: 'text', 'aria-label': `Rule ${i + 1}: value`, value: r.value ?? '', list: listId, oninput: e => { r.value = e.target.value; upd(); } });
+      return h('div', { class: 'row gap' }, f, op, v, h('datalist', { id: listId }, sugg.map(x => h('option', { value: x }))), btn(`Remove rule ${i + 1}`, () => { smart.rules.splice(i, 1); draw(); upd(); }, { icon: 'close', iconOnly: true, class: 'ghost' }));
     }));
   };
   const upd = () => { const n = M.smartResults(smart).length; preview.textContent = n === 1 ? '1 score matches right now' : `${n} scores match right now`; };
   draw(); upd();
   const s = sheet(sl ? 'Edit Smart Setlist' : 'New Smart Setlist', h('div', { class: 'dlg' }, title,
-    h('div', { class: 'row gap' }, 'Match', h('select', { style: { width: 'auto' }, onchange: e => { smart.match = e.target.value; upd(); } }, h('option', { value: 'all', selected: smart.match === 'all' }, 'all rules'), h('option', { value: 'any', selected: smart.match === 'any' }, 'any rule'))),
+    h('div', { class: 'row gap' }, 'Match', h('select', { 'aria-label': 'Match', style: { width: 'auto' }, onchange: e => { smart.match = e.target.value; upd(); } }, h('option', { value: 'all', selected: smart.match === 'all' }, 'all rules'), h('option', { value: 'any', selected: smart.match === 'any' }, 'any rule'))),
     rulesBox, btn('Add Rule', () => { smart.rules.push({ field: 'tag', op: 'is', value: '' }); draw(); upd(); }, { icon: 'plus', class: 'sm' }),
-    h('div', { class: 'row gap' }, 'Sort by', h('select', { style: { width: 'auto' }, onchange: e => smart.sort = e.target.value }, SORTS.map(([k, l]) => h('option', { value: k, selected: smart.sort === k }, l)))),
+    h('div', { class: 'row gap' }, 'Sort by', h('select', { 'aria-label': 'Sort by', style: { width: 'auto' }, onchange: e => smart.sort = e.target.value }, SORTS.map(([k, l]) => h('option', { value: k, selected: smart.sort === k }, l)))),
     preview,
     h('div', { class: 'row end gap' }, btn('Save', async () => {
       const t = title.value.trim() || 'Smart Setlist';
