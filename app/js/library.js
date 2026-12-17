@@ -431,12 +431,14 @@ function renderFolder(content, top, r) {
     collection(shown, { folder: path, listTitle: baseName(path), showPath: deep }) || (!subs.length ? empty('folder', 'Empty folder', 'Import files here, or drag scores onto this folder in the sidebar.', btn('Import Here', () => importSheet(path), { class: 'primary' })) : null),
     bms.length ? [h('div', { class: 'section-h' }, 'Bookmarks in this folder'), bookmarkList(bms)] : null);
 }
-function folderTile(f) {
+// In search results folders from all over the library sit together, so each says where it is (several can be called "Etudes")
+function folderTile(f, { showPath = false } = {}) {
   const st = M.folderStats(f);
+  const parent = showPath ? f.split('/').slice(0, -1).join(' / ') : '';
   const color = state.folders.get(f)?.color; // plain, like Files, unless the user gave the folder a color
-  const el = h('div', { class: 'folder-tile', onclick: () => go({ name: 'folder', path: f }) },
+  const el = h('div', { class: 'folder-tile', title: showPath ? f.split('/').join(' / ') : null, onclick: () => go({ name: 'folder', path: f }) },
     h('div', { class: 'fi' + (color ? '' : ' plain'), style: color ? { background: color } : {} }, icon('folder', 20)),
-    h('div', { class: 'grow' }, h('div', { class: 'ellipsis', style: { fontWeight: 600 } }, baseName(f)), h('div', { class: 'small muted' }, count(st.count, 'score') + (st.sub ? ' · ' + count(st.sub, 'folder') : ''))));
+    h('div', { class: 'grow' }, h('div', { class: 'ellipsis', style: { fontWeight: 600 } }, baseName(f)), parent ? h('div', { class: 'small muted ellipsis folder-where' }, 'in ' + parent) : null, h('div', { class: 'small muted' }, count(st.count, 'score') + (st.sub ? ' · ' + count(st.sub, 'folder') : ''))));
   el.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(el, f); });
   longPress(el, () => folderMenu(el, f));
   makeDropTarget(el, { folder: f });
@@ -524,7 +526,7 @@ function renderSearch(content, top, r) {
     }
     const res = M.search(q, { deep: deepBox.checked });
     const parts = [];
-    if (res.folders.length) parts.push(h('div', { class: 'section-h' }, 'Folders'), h('div', { class: 'folders' }, res.folders.slice(0, 12).map(folderTile)));
+    if (res.folders.length) parts.push(h('div', { class: 'section-h' }, 'Folders'), h('div', { class: 'folders' }, res.folders.slice(0, 12).map(f => folderTile(f, { showPath: true }))));
     if (res.setlists.length) parts.push(h('div', { class: 'section-h' }, 'Setlists'), h('div', { class: 'list' }, res.setlists.map(setlistRow)));
     if (res.scores.length) parts.push(h('div', { class: 'section-h' }, `Scores (${res.scores.length})`, h('span', { class: 'grow' }), btn('Save as Smart Setlist', () => saveSearchAsSmart(q), { class: 'sm', icon: 'smart' })), h('div', { class: 'list' }, res.scores.slice(0, 200).map(s => scoreRow(s, { showPath: true, list: res.scores.map(x => x.id) }))));
     if (res.bookmarks.length) parts.push(h('div', { class: 'section-h' }, 'Bookmarks'), bookmarkList(res.bookmarks));

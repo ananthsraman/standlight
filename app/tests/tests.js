@@ -263,8 +263,18 @@ test('forScore NSKeyedArchiver data is resolved', async () => {
 });
 
 // ---------------- Organizing ----------------
-test('Search finds by composer across fields', () => {
+test('Search finds by composer across fields; folders with the same name say where they are', async () => {
   assert(M.search('arban').scores.some(s => s.id === S1.id));
+  // two folders called Etudes: each result names the folders it is in
+  const vn = (await I.addPdf(await makePdf(1, 'Kreutzer'), { name: 'Kreutzer 2.pdf', path: 'Strings/Violin/Etudes' })).score;
+  try {
+    const A = await import('../js/app.js'); A.go({ name: 'search', q: 'etudes' }); await sleep(400);
+    const tiles = [...document.querySelectorAll('.folder-tile')].filter(t => /^Etudes/.test(t.querySelector('.grow')?.textContent || ''));
+    const where = tiles.map(t => t.querySelector('.folder-where')?.textContent);
+    assert(where.includes('in Brass / Trumpet') && where.includes('in Strings / Violin'), 'each Etudes folder says where it is: ' + JSON.stringify(where));
+    const fr = await import('../js/app.js'); fr.go({ name: 'folder', path: 'Strings/Violin' }); await sleep(300);
+    eq(document.querySelector('.folder-tile .folder-where'), null, 'inside a folder, its subfolders need no location');
+  } finally { vn.deletedAt = Date.now(); await D.saveScore(vn); }
   // dots, apostrophes and hyphens needn't be typed
   const p = { title: 'Don’t Stop Partita', composers: ['J.S. Bach'] }, q = { title: 'Sonatina', composers: ['J.-B. Arban'] };
   for (const t of ['js bach', 'J.S. Bach', 'j.s. bach', 'dont stop', 'don’t']) assert(M.scoreMatches(p, t), t);
