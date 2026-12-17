@@ -1014,7 +1014,7 @@ function bookmarksMenu(anchor) {
     bms.length ? '-' : null,
     ...bms.map(b => ({ label: b.title, hint: b.start === b.end ? `p.${b.start + (sc.pageOffset || 0)}` : `${b.start + (sc.pageOffset || 0)}–${b.end + (sc.pageOffset || 0)}`, icon: 'bookmark', checked: V.page >= b.start - 1 && V.page <= b.end - 1, fn: () => { if (V.bookmark) { V.range = [0, sc.pages.length - 1]; V.bookmark = null; V.bottomBar._built = false; } goPage(b.start - 1); updateChrome(); } })),
     outline.length ? '-' : null,
-    ...outline.slice(0, 40).map(o => ({ label: o.title, icon: 'list', hint: 'p.' + (o.page + 1), fn: () => goPage(o.page) })),
+    ...outline.slice(0, 40).map(o => ({ label: o.title, icon: 'list', hint: 'p.' + (o.page + 1 + (sc.pageOffset || 0)), fn: () => goPage(o.page) })),
     bms.length ? '-' : null,
     bms.length ? { label: 'Manage Bookmarks…', icon: 'settings', fn: () => manageBookmarks() } : null,
   ], { title: 'Bookmarks' });
@@ -1070,7 +1070,7 @@ export function editBookmark(b) {
 function manageBookmarks() {
   const sc = V.score;
   const draw = () => [...state.bookmarks.values()].filter(b => b.scoreId === sc.id).sort((a, b) => a.start - b.start).map(b => h('div', { class: 'lrow' },
-    icon('bookmark', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, b.title), h('div', { class: 'sub' }, `pages ${b.start}–${b.end}`)),
+    icon('bookmark', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, b.title), h('div', { class: 'sub' }, b.start === b.end ? `page ${b.start + (sc.pageOffset || 0)}` : `pages ${b.start + (sc.pageOffset || 0)}–${b.end + (sc.pageOffset || 0)}`)),
     btn('Edit', () => { sh.close(); editBookmark(b); }, { class: 'sm' }),
     btn('Delete', async () => { state.bookmarks.delete(b.id); await db.del('bookmarks', b.id); notify('bookmarks'); list.replaceChildren(...draw()); V.bottomBar._built = false; updateBottom(); }, { class: 'sm danger' })));
   const list = h('div', { class: 'list' }, draw());

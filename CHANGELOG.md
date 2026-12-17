@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- On a score whose printed numbering doesn't start at 1, the reader's Bookmarks menu (table of contents entries) and Manage Bookmarks now show printed page numbers, like the bookmark entries and Go to (they showed PDF page numbers).
 - Go to in the reader shows the score's printed page range (Page 5 – 20 when numbering starts at 5, was Page 1 – 20). A page outside that range, or a name that matches no page, letter or bookmark, is now said in the dialog, with the text kept. It used to land on the first or last page, or close with 'No such bookmark'.
 - Score Info's Duration reads 3:30, 1:02:30, 3 (minutes), 3.5, 3 min and 3m 30s. Text it can't read (it used to save as no duration, or as a broken value) is pointed out under the box, and the saved duration stays as it was.
 - Deleting a score from a shared hub no longer says it comes back at the next sync: syncing leaves it in Recently Deleted, and the dialog now says so (it is added again only after a permanent delete).
