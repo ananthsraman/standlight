@@ -330,6 +330,8 @@ async function importItemsRun(items, destFolder, opts) {
         return res;
       } else if (AUDIO_EXT.includes(e)) {
         ui && ui.log(`${name}: audio files attach to a score — open a score › Audio › Add track`, 'muted');
+      } else if (e === 'zip' && w.packed) {
+        ui && ui.log(`${name}: left out (a zip inside a zip isn’t opened)`, 'muted');
       } else {
         ui && ui.log(`${name}: skipped (unsupported type)`, 'muted');
       }
