@@ -411,7 +411,7 @@ function renderFolder(content, top, r) {
   const here = M.scoresIn(path, false);
   const bms = M.bookmarksIn(path);
   const deep = r.deep ?? (!here.length && !!path);
-  const sls = [...state.setlists.values()].filter(sl => cleanPath(sl.folder || '') === path).sort((a, b) => a.title.localeCompare(b.title));
+  const sls = [...state.setlists.values()].filter(sl => cleanPath(sl.folder || '') === path).sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
   topbar(top, {
     crumbs: crumbsFor(path), actions: [
       btn('New Folder', async () => { const n = await promptDlg('New folder in ' + (path || 'Files'), { placeholder: 'Name (use / for nested, e.g. Solos/Bach)' }); if (n) await M.createFolder(joinPath(path, n)); }, { icon: 'plus', class: 'sm' }),
@@ -571,7 +571,7 @@ function renderSetlists(content, top) {
   topbar(top, { title: 'Setlists', actions: [btn('New Setlist', () => createSetlistFlow(), { icon: 'plus', class: 'sm primary' }), btn('New Smart Setlist', () => editSmart(), { icon: 'smart', class: 'sm' })] });
   const all = Array.from(state.setlists.values());
   const sortBy = localStorage.getItem('fs.slsort') || 'title';
-  const sorted = all.sort(sortBy === 'recent' ? (a, b) => (b.playedAt || b.updatedAt || 0) - (a.playedAt || a.updatedAt || 0) : sortBy === 'fresh' ? (a, b) => (a.playedAt || 0) - (b.playedAt || 0) : (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  const sorted = all.sort(sortBy === 'recent' ? (a, b) => (b.playedAt || b.updatedAt || 0) - (a.playedAt || a.updatedAt || 0) : sortBy === 'fresh' ? (a, b) => (a.playedAt || 0) - (b.playedAt || 0) : (a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { numeric: true }));
   const groups = new Map();
   for (const s of sorted) { const k = s.folder || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
   content.replaceChildren(
@@ -581,9 +581,10 @@ function renderSetlists(content, top) {
       : empty('setlist', 'No setlists yet', 'Group scores for a concert, lesson or audition.', btn('New Setlist', () => createSetlistFlow(), { class: 'primary' })));
 }
 export async function createSetlistFlow(itemsToAdd = []) {
-  const t = await promptDlg('New setlist', { placeholder: 'e.g. Spring Recital, or Gigs/2026/May (folders with /)' });
+  const nameParts = v => v.split('/').map(s => s.trim()).filter(Boolean);
+  const t = await promptDlg('New setlist', { placeholder: 'e.g. Spring Recital, or Gigs/2026/May (folders with /)', check: v => nameParts(v).length ? '' : (v ? 'There’s no name in that, only slashes.' : 'No name entered.') });
   if (!t) return null;
-  const parts = t.split('/').map(s => s.trim()).filter(Boolean);
+  const parts = nameParts(t);
   const sl = await M.newSetlist(parts.pop(), parts.join('/'));
   if (itemsToAdd.length) await M.addToSetlist(sl, itemsToAdd);
   if (!itemsToAdd.length) go({ name: 'setlist', id: sl.id });

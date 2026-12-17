@@ -310,6 +310,16 @@ test('Setlist expands scores, bookmarks, placeholders and folders; a deleted sco
   assert(/Gone Piece/.test(rows[1].textContent) && /In Recently Deleted, so it is skipped when playing/.test(rows[1].textContent), 'the deleted row says why: ' + rows[1].textContent);
   assert(/2 items to play · 1 deleted/.test(document.querySelector('#main .toolbar2').textContent), 'the header counts it apart: ' + document.querySelector('#main .toolbar2').textContent);
   A.go({ name: 'home' }); state.setlists.delete(sl2.id); await D.db.del('setlists', sl2.id);
+  // New setlist: a name that is only slashes is pointed out in the dialog (it used to save a setlist with no title,
+  // after which the Setlists page threw and stayed blank); one saved that way before still lets the page open
+  const n0 = state.setlists.size, ask = L.createSetlistFlow(); await sleep(250);
+  const nameBox = document.querySelector('.sheet .dlg input'); nameBox.value = ' / '; nameBox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(250);
+  assert(/only slashes/.test(document.querySelector('.sheet .dlg .danger-text:not([hidden])')?.textContent || ''), 'slashes-only name pointed out');
+  eq(state.setlists.size, n0, 'nothing saved');
+  [...document.querySelectorAll('.sheet button')].find(x => x.textContent === 'Cancel').click(); await ask;
+  const untitled = { id: D.uid('l_'), folder: '', items: [], createdAt: Date.now(), smart: null, sort: 'manual' }; await D.saveSetlist(untitled);
+  try { A.go({ name: 'setlists' }); await sleep(300); assert(document.querySelector('#main .toolbar2 .seg'), 'Setlists page opens with an untitled setlist saved'); }
+  finally { A.go({ name: 'home' }); state.setlists.delete(untitled.id); await D.db.del('setlists', untitled.id); }
 });
 test('Duplicate finder merges identical files into one score with aliases', async () => {
   const bytes = await makePdf(1, 'Twin');
