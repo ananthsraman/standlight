@@ -506,14 +506,23 @@ test('Rehearsal marks: tap letters, then "Go to letter C" (out of a bookmark too
   for (const q of ['C', 'c', 'letter C', 'Go to letter c', 'rehearsal mark C']) eq(Vw.findMark(sc, q)?.id, 'rm3', q);
   eq(Vw.findMark(sc, 'D'), null);
   const b = { id: D.uid('b_'), scoreId: S1.id, title: 'First half', start: 1, end: 2, createdAt: Date.now() }; await D.saveBookmark(b);
+  sc.pageOffset = 4; await D.saveScore(sc);
   await Vw.openScore(S1.id, { bookmark: b.id }); await sleep(400); eq(Vw.V.range, [0, 1]);
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true })); await sleep(200);
   const chips = [...document.querySelectorAll('.sheet .chip')].map(c => c.textContent); eq(chips, ['A', 'B', 'C'], 'letters offered in Go to');
-  const inp = document.querySelector('.sheet .dlg input'); inp.value = 'letter C'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(700);
+  const inp = document.querySelector('.sheet .dlg input');
+  // printed numbering starts at 5 here: the range shown is the real one, and a page outside it or an unknown name is said in the dialog
+  const N = sc.pages.length; assert(inp.placeholder.startsWith(`Page 5 – ${N + 4}`), 'range uses the printed numbers: ' + inp.placeholder);
+  const tryGo = async v => { inp.value = v; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(250); return document.querySelector('.sheet .dlg .danger-text:not([hidden])')?.textContent || ''; };
+  assert((await tryGo('2')).includes(`numbered 5–${N + 4}`), 'page before the first printed number is pointed out');
+  assert((await tryGo(String(N + 9))).includes('numbered'), 'page past the end is pointed out');
+  assert(/No page, letter or bookmark called “zzz”/.test(await tryGo('zzz')), 'unknown name is pointed out');
+  eq(Vw.V.page, 0, 'none of those moved the page');
+  inp.value = 'letter C'; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(700);
   eq(Vw.V.page, 3, 'jumped to the page with letter C, outside the bookmark'); eq(Vw.V.range, [0, 3], 'bookmark opened up to the whole book');
   const ban = document.querySelector('.vbanner'); assert(ban && ban.textContent.includes('Letter C'), 'return banner names the letter');
   [...ban.querySelectorAll('button')].find(x => x.textContent.includes('Go back')).click(); await sleep(500); eq(Vw.V.page, 0, 'Go back returns');
-  await Vw.closeViewer(); await D.setSetting('twoUp', 'auto');
+  await Vw.closeViewer(); await D.setSetting('twoUp', 'auto'); sc.pageOffset = 0; await D.saveScore(sc);
 });
 test('Bookmark with its own tempo sets the metronome', async () => {
   const b = { id: D.uid('b_'), scoreId: S1.id, title: 'Slow section', start: 3, end: 4, bpm: 66, createdAt: Date.now() }; await D.saveBookmark(b);
