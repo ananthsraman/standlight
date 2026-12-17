@@ -522,6 +522,17 @@ test('Rehearsal marks: tap letters, then "Go to letter C" (out of a bookmark too
   eq(Vw.V.page, 3, 'jumped to the page with letter C, outside the bookmark'); eq(Vw.V.range, [0, 3], 'bookmark opened up to the whole book');
   const ban = document.querySelector('.vbanner'); assert(ban && ban.textContent.includes('Letter C'), 'return banner names the letter');
   [...ban.querySelectorAll('button')].find(x => x.textContent.includes('Go back')).click(); await sleep(500); eq(Vw.V.page, 0, 'Go back returns');
+  // the Bookmarks menu and Manage Bookmarks number pages the way the score is printed, like Go to
+  const outline0 = sc.outline; sc.outline = [{ title: 'Exercises', page: 1 }];
+  try {
+    document.querySelector('button[aria-label="Bookmarks"]').click(); await sleep(200);
+    const hintOf = t => [...document.querySelectorAll('.popmenu .popitem')].find(x => x.textContent.startsWith(t))?.querySelector('.hint')?.textContent;
+    eq(hintOf('First half'), '5–6', 'bookmark hint'); eq(hintOf('Exercises'), 'p.6', 'table of contents hint uses printed numbers too');
+    [...document.querySelectorAll('.popmenu .popitem')].find(x => x.textContent.includes('Manage Bookmarks')).click(); await sleep(250);
+    const subs = [...document.querySelectorAll('.sheet .lrow .sub')].map(x => x.textContent);
+    assert(subs.includes('pages 5–6'), 'Manage Bookmarks uses printed numbers: ' + JSON.stringify(subs));
+    [...document.querySelectorAll('.sheet button')].find(x => /^(Done|Close)$/.test(x.textContent.trim()) || x.getAttribute('aria-label') === 'Close')?.click(); await sleep(250);
+  } finally { sc.outline = outline0; }
   await Vw.closeViewer(); await D.setSetting('twoUp', 'auto'); sc.pageOffset = 0; await D.saveScore(sc);
 });
 test('Bookmark with its own tempo sets the metronome', async () => {
