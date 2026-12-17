@@ -1,6 +1,6 @@
 // Library views: home, folders (file-path browser), lists, setlists, bookmarks, categories, search, trash.
 import { state, db, saveScore, saveSetlist, saveBookmark, saveFolder, setSetting, uid, notify, newScore, putFile, getFileBlob, rememberPlace } from './db.js';
-import { h, icon, btn, menu, toast, sheet, confirmDlg, promptDlg, $, $$, fmtDur, fmtAgo, fmtBytes, cleanPath, parentPath, baseName, joinPath, isUnder, hashColor, LABEL_COLORS, count, norm, pickFiles, debounce, saveFile, safeOpen, isIOS, isStandalone } from './util.js';
+import { h, icon, btn, menu, toast, sheet, confirmDlg, promptDlg, $, $$, fmtDur, parseDuration, fmtAgo, fmtBytes, cleanPath, parentPath, baseName, joinPath, isUnder, hashColor, LABEL_COLORS, count, norm, pickFiles, debounce, saveFile, safeOpen, isIOS, isStandalone } from './util.js';
 import * as M from './model.js';
 import { app, go, back, toggleSidebar, longPress, currentFolder } from './app.js';
 import { importItems, itemsFromFileList, itemsFromDataTransfer, ACCEPT_ALL } from './importer.js';
@@ -960,7 +960,13 @@ export function editScore(s, draft = null) {
   const inp = (k, type = 'text', extra = {}) => { const e = h('input', { type, value: d[k] ?? '', ...extra }); e.addEventListener('input', () => d[k] = type === 'number' ? +e.value : e.value); return e; };
   const starSel = (k, max, sym) => { const w = h('div', { class: 'row gap' }); const draw = () => w.replaceChildren(...Array.from({ length: max }, (_, i) => h('button', { type: 'button', class: 'btn sm ' + (i < d[k] ? 'on' : ''), onclick: () => { d[k] = d[k] === i + 1 ? 0 : i + 1; draw(); } }, sym))); draw(); return w; };
   const durIn = h('input', { type: 'text', value: d.duration ? fmtDur(d.duration) : '', placeholder: 'm:ss' });
-  durIn.addEventListener('input', () => { const p = durIn.value.split(':').map(Number); d.duration = p.length === 2 ? p[0] * 60 + p[1] : p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : (+p[0] || 0) * 60; });
+  const durNote = h('div', { class: 'small danger-text dur-note', hidden: true });
+  durIn.addEventListener('input', () => {
+    const v = parseDuration(durIn.value), bad = v == null;
+    d.duration = bad ? s.duration || 0 : v;
+    durIn.setAttribute('aria-invalid', String(bad)); durNote.hidden = !bad;
+    durNote.textContent = bad ? `“${durIn.value.trim()}” isn’t read as a length (like 3:30 or 3 min), so the duration stays ${s.duration ? fmtDur(s.duration) : 'blank'}.` : '';
+  });
   const pathBtn = btn(d.path || 'Files', () => pickFolder('Folder', f => { d.path = f; pathBtn.lastChild.textContent = f || 'Files'; }), { class: 'sm' });
   const aliasBox = h('div', { class: 'chips' });
   const drawAliases = () => aliasBox.replaceChildren(...(d.aliases || []).map((a, i) => h('span', { class: 'chip' }, a, h('span', { class: 'x', 'aria-label': `Remove ${a}`, onclick: () => { d.aliases.splice(i, 1); drawAliases(); } }, '✕'))),
@@ -999,7 +1005,7 @@ export function editScore(s, draft = null) {
       f('Difficulty', starSel('difficulty', 3, '◆')),
       f('Key', keySel), f('Status', statusSel),
       f('Tempo (BPM)', inp('bpm', 'number', { min: 0, max: 400 })), f('Time signature', inp('timeSig')),
-      f('Duration', durIn), f('Reference / catalog #', inp('reference')),
+      f('Duration', h('div', {}, durIn, durNote)), f('Reference / catalog #', inp('reference')),
       f('Printed page number of first page', h('input', { type: 'number', value: (d.pageOffset || 0) + 1, oninput: e => d.pageOffset = (+e.target.value || 1) - 1 })),
       f('Related scores (parts, full score, reduction…)', relatedBox, true),
       f('Notes', notesFor(s, d), true)),

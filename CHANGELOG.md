@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Score Info's Duration reads 3:30, 1:02:30, 3 (minutes), 3.5, 3 min and 3m 30s. Text it can't read (it used to save as no duration, or as a broken value) is pointed out under the box, and the saved duration stays as it was.
 - Deleting a score from a shared hub no longer says it comes back at the next sync: syncing leaves it in Recently Deleted, and the dialog now says so (it is added again only after a permanent delete).
 - The empty search page's Recent list no longer shows scores that are in Recently Deleted.
 - Search results listed folders by name only, so several folders called “Etudes” looked the same. Each folder found now shows the folders it is in, such as “in Brass / Trumpet”.

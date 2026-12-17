@@ -786,9 +786,18 @@ test('Notes: dated notes on a score and a setlist, saved at once, plain text, ba
   assert(!box.querySelector('.note-text img') && !window.__pwn, 'shown as plain text');
   [...document.querySelectorAll('.sheet button')].find(b => b.textContent === 'Cancel').click(); await sleep(250);
   eq(state.scores.get(sc.id).noteLog.length, 1, 'Cancel doesn\'t undo a note');
-  L.editScore(state.scores.get(sc.id)); await sleep(300);
+  const dur0 = sc.duration; L.editScore(state.scores.get(sc.id)); await sleep(300);
+  // Duration takes what people type; text it can't read is pointed out and the old value kept
+  const durBox = [...document.querySelectorAll('.sheet label.field')].find(l => l.firstChild.textContent === 'Duration').querySelector('input');
+  const typeDur = v => { durBox.value = v; durBox.dispatchEvent(new Event('input')); };
+  typeDur('3:3x'); const note = document.querySelector('.sheet .dur-note');
+  assert(!note.hidden && /isn’t read as a length/.test(note.textContent) && durBox.getAttribute('aria-invalid') === 'true', 'unreadable duration is pointed out: ' + note.textContent);
+  typeDur('3 min'); assert(note.hidden, 'note goes once it reads');
   [...document.querySelectorAll('.sheet button')].find(b => b.textContent === 'Save').click(); await sleep(300);
   eq(state.scores.get(sc.id).noteLog.length, 1, 'Save keeps the note');
+  eq(state.scores.get(sc.id).duration, 180, '"3 min" saved as 3:00 (was 0)');
+  for (const [t, v] of [['3:30', 210], ['1:02:30', 3750], ['3.5', 210], ['3m 30s', 210], ['90s', 90], ['', 0], ['3:75', null], ['abc', null]]) eq(U.parseDuration(t), v, 'parseDuration ' + t);
+  { const cur = state.scores.get(sc.id); cur.duration = dur0; await D.saveScore(cur); }
   const sl = { id: D.uid('l_'), title: 'Notes setlist', createdAt: Date.now(), sort: 'manual', smart: null, items: [] }; await D.saveSetlist(sl);
   L.setlistInfo(sl); await sleep(300);
   const b2 = [...document.querySelectorAll('.sheet .notes-box')].pop(); b2.querySelector('textarea').value = 'Tune before the Bach';
