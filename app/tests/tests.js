@@ -602,6 +602,30 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
     delete state.settings.customStamps; if (ss) Object.defineProperty(state.settings, 'customStamps', ss);
     await sleep(50); removeEventListener('unhandledrejection', quiet);
   }
+  // iPadOS Scribble can take over a Pencil touch: a Pencil touch on the music keeps it for the reader; fingers and links are left alone
+  // Desktop browsers don't report a touch's type, so here touch 5 is a Pencil and touch 6 a finger
+  let touchOK = false; try { new Touch({ identifier: 1, target: slot }); touchOK = true; } catch { }
+  const tt = touchOK && Object.getOwnPropertyDescriptor(Touch.prototype, 'touchType');
+  if (touchOK) Object.defineProperty(Touch.prototype, 'touchType', { configurable: true, get() { return this.identifier === 5 ? 'stylus' : 'direct'; } });
+  if (touchOK) try {
+    const pg = document.querySelector('#viewer .pageslot');
+    const te = (tgt, kind) => { const t = new Touch({ identifier: kind === 'stylus' ? 5 : 6, target: tgt, clientX: cx, clientY: cy }); const ev = new TouchEvent('touchstart', { touches: [t], changedTouches: [t], bubbles: true, cancelable: true }); tgt.dispatchEvent(ev); return ev.defaultPrevented; };
+    assert(te(pg, 'stylus'), 'a Pencil touch on the page is kept from iPadOS handwriting');
+    assert(!te(pg, 'direct'), 'a finger touch is left to the browser');
+    const dot = Object.assign(document.createElement('div'), { className: 'link-dot' }); pg.append(dot);
+    assert(!te(dot, 'stylus'), 'a Pencil tap on a link still reaches the link'); dot.remove();
+  } finally { if (tt) Object.defineProperty(Touch.prototype, 'touchType', tt); else delete Touch.prototype.touchType; }
+  // Pencil log: notes the events with their pointer type and target, a stroke's moves on one line; off clears it
+  const PL = await import('../js/pencillog.js');
+  PL.setPencilLog(true); PL.clearPencilLog();
+  pe('pointerdown', cx, cy + 260, Vw.V.stage); for (let i = 1; i <= 6; i++) pe('pointermove', cx + i * 5, cy + 260, Vw.V.stage); pe('pointerup', cx + 30, cy + 260, Vw.V.stage);
+  await until(() => document.querySelector('.anno-input'), 2000); await sleep(300);
+  const log = PL.pencilLogText();
+  assert(/pointerdown pen id=11 .*div/.test(log) && /pointerup pen id=11/.test(log), 'down and up are noted with type and target: ' + log);
+  assert(/…5 more pointermove id=11/.test(log) && log.split('\n').filter(l => /^\d+ pointermove /.test(l)).length === 1, 'moves are summed up: ' + log);
+  await sleep(1100); assert(localStorage.getItem('sl-pencil-log')?.includes('pointerup'), 'kept across a reload');
+  PL.setPencilLog(false); eq(localStorage.getItem('sl-pencil-log'), null, 'switching it off clears it'); eq(PL.pencilLogText(), '');
+  await Vw.toggleAnnotate(); await sleep(300);
   // Stage Lock: a Pencil touch doesn't open the tools
   await D.setSetting('stageLock', true);
   pe('pointerdown', cx, cy, Vw.V.stage); pe('pointerup', cx, cy, Vw.V.stage); await sleep(500);
@@ -2187,6 +2211,9 @@ test('Check for update reports what happened; the version shows in Settings › 
   clear(); eq(await U.checkForUpdate(() => undefined), 'none');
   const A = await import('../js/app.js'); A.go({ name: 'settings' }); await sleep(400);
   eq(document.querySelector('.app-version')?.textContent, U.APP_VERSION, 'Settings › About shows the version');
+  const ks = await caches.keys(), bn = Math.max(0, ...ks.map(k => +(/^sl-v(\d+)$/.exec(k)?.[1] || 0)));
+  await sleep(100); eq(document.querySelector('.app-build')?.textContent || '', bn ? ` (build ${bn})` : '', 'and the build number this device has');
+  assert([...document.querySelectorAll('.gi')].some(g => /Pencil log/.test(g.textContent)), 'Settings offers the Pencil log');
   clear();
 });
 test('A page whose file id is missing is reported as missing, not as a database error', async () => {

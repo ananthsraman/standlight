@@ -147,6 +147,7 @@ export const DEFAULT_SETTINGS = {
   displayMode: 'fit',         // fit | width | zoom
   pencilOnly: true,           // Apple Pencil draws, finger turns/pans
   pencilAnnotates: true,      // a Pencil touching the page in the reader starts annotating
+  pencilLog: false,           // Settings › Pencil log: notes touch and pointer events on this device, to share when Pencil strokes go missing
   pedalKeys: { next: ['ArrowRight', 'ArrowDown', 'PageDown', ' '], prev: ['ArrowLeft', 'ArrowUp', 'PageUp'] },
   faceTurns: 'off',           // face gestures turn pages: off | wink | head (front camera, on-device)
   forScorePending: null,       // details from a forScore backup still waiting for their PDFs

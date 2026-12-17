@@ -1,6 +1,6 @@
 # Architecture
 
-Standlight is a static Progressive Web App: an `index.html`, a service worker, 37 native ES modules and a handful of
+Standlight is a static Progressive Web App: an `index.html`, a service worker, 38 native ES modules and a handful of
 vendored libraries. There is no build step, bundler or server. The `app/` folder is deployed exactly as it is in the
 repository.
 
@@ -28,7 +28,7 @@ flowchart LR
 | Data | `db.js` (IndexedDB wrapper, cache, tombstones), `model.js` (folder tree, search, smart rules) |
 | Library | `library.js` (home, folders, setlists, search, transposition), `dupes.js` (duplicate finder) |
 | Reading | `viewer.js` (layouts, page turns, pedals, Stage Lock), `midi.js` (MIDI pedals, opt-in), `faceturn.js` + `facegesture.js` (face-gesture page turns, opt-in: camera and on-device model; the gesture logic is camera-free and tested with recorded landmarks), `pdf.js` (rendering), `pages.js` (rearrange, crop), `links.js` (jump links, page buttons) |
-| Markings | `annotate.js` (editing, live ink), `annotate-draw.js` (pure drawing + stamp library) |
+| Markings | `annotate.js` (editing, live ink), `annotate-draw.js` (pure drawing + stamp library), `pencillog.js` (Pencil log, opt-in: notes touch and pointer events on this device to share) |
 | Practice | `tools.js` (metronome, tuner, drone, recorder), `spots.js` (Practice Spots), `takes.js` (whole-piece and section takes), `dashboard.js` (log, goals), `journal.js` (typed and handwritten journal) |
 | Import / export | `importer.js`, `forscore.js` (forScore migration), `musicxml.js`, `export.js`, `find.js` (Find Music: OpenScore/Mutopia search, host allowlist, license gating), `discover.js` (web shortcuts) |
 | Data safety | `backup.js` (backups, restore points), `sync.js`, `drive.js`, `hubs.js`, `cloudhubs.js` (Dropbox, OneDrive) |

@@ -54,6 +54,7 @@ export async function renderSettings(content, top) {
     group('Annotation', [
       toggle('pencilAnnotates', 'Apple Pencil starts annotating', 'Writing on the page with a Pencil opens the pen tools and draws the stroke. Off: only the pen button opens them. Not while Stage Lock is on.'),
       toggle('pencilOnly', 'Apple Pencil draws, fingers turn pages', 'Fingers draw until a Pencil is used; after that, fingers turn pages and pan. Off: fingers always draw while annotating.'),
+      pencilLogRow(),
       h('div', { class: 'gi click', onclick: async () => { await setSetting('presets', null); toast('Pen presets reset'); } }, icon('pen', 22), h('div', { class: 'grow' }, 'Reset pen presets to defaults')),
       h('div', { class: 'gi click', onclick: async () => { if (await confirmDlg('Delete all custom stamps?', { danger: true, ok: 'Delete' })) { await setSetting('customStamps', []); toast('Custom stamps removed'); } } }, icon('stamp', 22), h('div', { class: 'grow' }, `Custom stamps (${s.customStamps.length})`, h('div', { class: 'small muted' }, 'Make one by selecting any drawing and tapping “Make Stamp”')), h('span', { class: 'small muted' }, 'Clear')),
     ]),
@@ -91,7 +92,7 @@ export async function renderSettings(content, top) {
     ]),
     group('About & Install', [
       h('div', { class: 'gi', style: { display: 'block' } },
-        h('div', {}, h('b', {}, 'Standlight'), ' ', h('span', { class: 'muted app-version' }, APP_VERSION), ' · ', h('i', {}, 'Your music, in its best light.')),
+        h('div', {}, h('b', {}, 'Standlight'), ' ', h('span', { class: 'muted app-version' }, APP_VERSION), buildNumber(), ' · ', h('i', {}, 'Your music, in its best light.')),
         h('div', { class: 'small muted', style: { marginTop: '4px' } }, 'A free, open sheet-music reader for musicians.'),
         h('div', { class: 'small muted', style: { marginTop: '6px' } }, isStandalone() ? '✓ Installed as an app. It works fully offline.' :
           isIOS() ? 'To install: tap the Share button in Safari, then “Add to Home Screen”. Standlight then opens full-screen, works offline and keeps its storage.' :
@@ -108,6 +109,24 @@ export async function renderSettings(content, top) {
     for (const g of body.children) { let any = false; for (const r of g.querySelectorAll('.gi')) { const m = !q || r.textContent.toLowerCase().includes(q); r.style.display = m ? '' : 'none'; any ||= m; } g.style.display = any ? '' : 'none'; }
   };
   content.replaceChildren(find, body);
+}
+// The app version changes only with a release; the build number changes with every update the device downloads
+function buildNumber() {
+  const el = h('span', { class: 'muted app-build' });
+  globalThis.caches?.keys().then(ks => { const n = Math.max(0, ...ks.map(k => +(/^sl-v(\d+)$/.exec(k)?.[1] || 0))); if (n) el.textContent = ` (build ${n})`; }).catch(() => { });
+  return el;
+}
+function pencilLogRow() {
+  const n = named('pencilLog', 'Pencil log', 'While on, the touches and Pencil strokes the browser reports are noted on this device (the last 400), to copy or share when strokes go missing. Switching it off clears it.');
+  const P = import('./pencillog.js');
+  const tools = h('div', { class: 'row gap', style: { width: '100%', marginTop: '6px', display: state.settings.pencilLog ? '' : 'none' } },
+    btn('Copy log', async () => { const t = (await P).pencilLogText(); try { await navigator.clipboard.writeText(t); toast('Pencil log copied'); } catch { toast('The log couldn’t be copied here'); } }, { class: 'sm' }),
+    navigator.share ? btn('Share…', async () => navigator.share({ title: 'Standlight Pencil log', text: (await P).pencilLogText() }).catch(() => { }), { class: 'sm', icon: 'share' }) : null,
+    btn('Clear', async () => { (await P).clearPencilLog(); toast('Pencil log cleared'); }, { class: 'sm' }));
+  const inp = h('input', { type: 'checkbox', class: 'switch', role: 'switch', ...n.aria, checked: !!state.settings.pencilLog, onchange: async e => {
+    const want = e.target.checked; await setSetting('pencilLog', want); (await P).setPencilLog(want); tools.style.display = want ? '' : 'none';
+  } });
+  return h('div', { class: 'gi', style: { flexWrap: 'wrap' } }, h('label', { class: 'row grow', style: { gap: '8px' } }, n.text, inp), tools);
 }
 function group(title, rows) { return h('section', {}, h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, title), h('div', { class: 'group' }, rows)); }
 const fmtKeys = a => a.map(k => k === ' ' ? 'Space' : k.replace('Arrow', '')).join(', ');
