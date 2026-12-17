@@ -1194,6 +1194,12 @@ test('Dropbox hub: lists subfolders, follows pages, syncs like Drive hubs', asyn
     eq((await D.getAnnotations(bId, bUid)).items.length, 1, 'markings kept');
     assert(!hb.items['dbx:id:x'] && state.scores.get(xId).deletedAt, 'removed upstream → Recently Deleted');
     assert(state.scores.get(aId).deletedAt, 'local deletion respected');
+    // the delete dialog says what syncing does with a deleted hub score
+    const askDel = L.deleteScores([bId]); await sleep(250);
+    const delText = document.querySelector('.sheet')?.textContent || '';
+    assert(/syncing leaves it in Recently Deleted/.test(delText) && !/come back on next sync/.test(delText), 'hub delete wording: ' + delText);
+    [...document.querySelectorAll('.sheet button')].find(b => b.textContent === 'Cancel').click(); await askDel;
+    assert(!state.scores.get(bId).deletedAt, 'cancel keeps it');
     // The automatic check at launch: one message per change, and none when the check fails (not the last result again)
     const hubMsgs = () => [...document.querySelectorAll('.toast')].filter(t => t.textContent.includes('Trumpet Studio'));
     const saved = new Map(state.hubs); state.hubs.clear(); state.hubs.set(hb.id, hb);

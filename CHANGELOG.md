@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Deleting a score from a shared hub no longer says it comes back at the next sync: syncing leaves it in Recently Deleted, and the dialog now says so (it is added again only after a permanent delete).
 - The empty search page's Recent list no longer shows scores that are in Recently Deleted.
 - Search results listed folders by name only, so several folders called “Etudes” looked the same. Each folder found now shows the folders it is in, such as “in Brass / Trumpet”.
 - Joining a public Google Drive hub works with no setup: the app has its own Google API key, restricted to this site and to the Drive API. Requests made with an API key now send this site’s address (its origin only), which a website-restricted key needs; before, the page’s no-referrer policy meant Google refused them.
