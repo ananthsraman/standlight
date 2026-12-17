@@ -185,6 +185,12 @@ test('Zip import keeps folder structure; read-me and licence files that come alo
   // a text file picked on its own is imported, whatever its name
   const one = await I.importItems([{ file: new File([t('notes')], 'README.txt'), rel: '' }], 'Readme Test', { silent: true });
   eq(one.added, 1, 'a read-me picked on its own is still imported');
+  // a zip inside a zip isn't opened, and the import log says that rather than 'unsupported type'
+  const z3 = window.fflate.zipSync({ 'Outer/Inner Piece.pdf': await makePdf(1, 'Inner piece ' + Date.now()), 'Outer/nested.zip': window.fflate.zipSync({ 'x.pdf': await makePdf(1, 'X') }) });
+  const r3 = await I.importItems([{ file: new File([z3], 'Outer.zip'), rel: '' }], 'Readme Test');
+  const log = [...document.querySelectorAll('.import-log')].pop()?.innerText || '';
+  eq(r3.added, 1, 'the PDF beside it is imported'); assert(/nested\.zip: left out \(a zip inside a zip isn’t opened\)/.test(log), 'log says why: ' + log);
+  [...document.querySelectorAll('.sheet-head button')].filter(b => /Done|Cancel/.test(b.innerText)).pop()?.click(); await sleep(400);
   // sharing a hub again: PDFs of scores taken out of the folder go to the Drive trash; the rest, and other files, stay
   const Dr = await import('../js/drive.js');
   const tree = { root: [{ id: 'a', name: 'Kept.pdf', mimeType: 'application/pdf' }, { id: 'b', name: 'Gone.pdf', mimeType: 'application/pdf' }, { id: 'f', name: 'Etudes', mimeType: 'application/vnd.google-apps.folder' }, { id: 'n', name: 'notes.txt', mimeType: 'text/plain' }],
