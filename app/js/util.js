@@ -338,6 +338,16 @@ export const scrollBehavior = () => reduceMotion() ? 'auto' : 'smooth';
 export function closeMenus() { $$('.popmenu').forEach(m => m._opener && m._opener.setAttribute('aria-expanded', 'false')); $$('.popmenu, .menu-shade').forEach(e => e.remove()); }
 
 // ---------- Formatting ----------
+// What someone types for a length: 3:30, 1:02:30, 3 (minutes), 3.5, 3 min, 3m 30s, 3'30". Seconds; 0 for blank; null if it can't be read.
+export function parseDuration(text) {
+  const t = String(text || '').trim().toLowerCase().replace(/[’′]/g, "'").replace(/[”″]/g, '"');
+  if (!t) return 0;
+  if (/^\d+(:\d{1,2}){1,2}$/.test(t)) { const p = t.split(':').map(Number); if (p.slice(1).some(x => x > 59)) return null; return p.reduce((a, x) => a * 60 + x, 0); }
+  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(+t * 60);
+  const m = t.match(/^(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\s*)?(?:(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?|')\s*)?(?:(\d+)\s*(?:s|sec|secs|seconds?|"|'')?)?$/);
+  if (!m || !(m[1] || m[2] || m[3])) return null;
+  return Math.round((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0));
+}
 export function fmtDur(sec) {
   sec = Math.round(sec || 0);
   const h_ = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
