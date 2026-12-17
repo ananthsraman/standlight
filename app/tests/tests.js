@@ -263,7 +263,13 @@ test('forScore NSKeyedArchiver data is resolved', async () => {
 });
 
 // ---------------- Organizing ----------------
-test('Search finds by composer across fields', () => { assert(M.search('arban').scores.some(s => s.id === S1.id)); });
+test('Search finds by composer across fields', () => {
+  assert(M.search('arban').scores.some(s => s.id === S1.id));
+  // dots, apostrophes and hyphens needn't be typed
+  const p = { title: 'Don’t Stop Partita', composers: ['J.S. Bach'] }, q = { title: 'Sonatina', composers: ['J.-B. Arban'] };
+  for (const t of ['js bach', 'J.S. Bach', 'j.s. bach', 'dont stop', 'don’t']) assert(M.scoreMatches(p, t), t);
+  assert(M.scoreMatches(q, 'jb arban'), 'jb arban'); assert(!M.scoreMatches(p, 'jsx bach'), 'still needs every word');
+});
 test('Smart setlist rules (composer AND folder)', () => {
   const res = M.smartResults({ match: 'all', rules: [{ field: 'composer', value: 'Arban' }, { field: 'path', value: 'Brass' }] });
   assert(res.some(s => s.id === S1.id)); assert(!res.some(s => s.path === 'Tests'));

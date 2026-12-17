@@ -100,17 +100,23 @@ export function scoresWith(field, value) {
 }
 
 // ---------- Search ----------
+// Every word has to be there. Dots, apostrophes and hyphens don't have to be typed: 'js bach' finds J.S. Bach,
+// 'jb arban' finds J.-B. Arban, 'dont' finds Don’t.
+const PUNCT = /[.'’\-]/g;
+function hasWords(text, words) {
+  const h = norm(text), bare = h.replace(PUNCT, '');
+  return words.every(w => h.includes(w) || bare.includes(w.replace(PUNCT, '')));
+}
 export function scoreMatches(s, q) {
   const n = norm(q);
   if (!n) return true;
-  const hay = norm([s.title, ...(s.composers || []), ...(s.genres || []), ...(s.tags || []), ...(s.labels || []), s.key, s.reference, s.notes, s.path, ...(s.aliases || []), s.status].join(' '));
-  return n.split(/\s+/).every(w => hay.includes(w));
+  return hasWords([s.title, ...(s.composers || []), ...(s.genres || []), ...(s.tags || []), ...(s.labels || []), s.key, s.reference, s.notes, s.path, ...(s.aliases || []), s.status].join(' '), n.split(/\s+/));
 }
 export function search(q, { deep = false } = {}) {
   const n = norm(q);
   if (!n) return { scores: [], bookmarks: [], setlists: [], folders: [], text: [] };
   const words = n.split(/\s+/);
-  const has = (str) => { const h = norm(str); return words.every(w => h.includes(w)); };
+  const has = str => hasWords(str, words);
   const scores = liveScores().filter(s => scoreMatches(s, q));
   const bookmarks = liveBookmarks().filter(b => has(b.title + ' ' + (state.scores.get(b.scoreId)?.title || '')));
   const setlists = Array.from(state.setlists.values()).filter(sl => has(sl.title + ' ' + (sl.folder || '')));
