@@ -1168,6 +1168,21 @@ test('Dropbox hub: lists subfolders, follows pages, syncs like Drive hubs', asyn
     eq((await D.getAnnotations(bId, bUid)).items.length, 1, 'markings kept');
     assert(!hb.items['dbx:id:x'] && state.scores.get(xId).deletedAt, 'removed upstream → Recently Deleted');
     assert(state.scores.get(aId).deletedAt, 'local deletion respected');
+    // The automatic check at launch: one message per change, and none when the check fails (not the last result again)
+    const hubMsgs = () => [...document.querySelectorAll('.toast')].filter(t => t.textContent.includes('Trumpet Studio'));
+    const saved = new Map(state.hubs); state.hubs.clear(); state.hubs.set(hb.id, hb);
+    try {
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      sub = { entries: [{ '.tag': 'file', id: 'id:b', name: 'Clarke 2.pdf', content_hash: 'h2-newer' }], has_more: false };
+      hb.lastSync = 0; await H.autoSyncHubs();
+      eq(hubMsgs().length, 1, 'a change found at launch is reported once: ' + hubMsgs().map(t => t.textContent).join(' | '));
+      assert(/0 new, 1 updated/.test(hubMsgs()[0].textContent) && hubMsgs()[0].querySelector('button'), 'with what changed and a View button');
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      m.restore(); const fail = mockFetch([[/./, () => new Response('nope', { status: 404 })]]);
+      try { hb.lastSync = 0; await H.autoSyncHubs(); } finally { fail.restore(); }
+      assert(hb.error, 'the failed check is noted on the hub: ' + hb.error);
+      eq(hubMsgs().length, 0, 'a failed check doesn’t show the last result again: ' + hubMsgs().map(t => t.textContent).join(' | '));
+    } finally { state.hubs.clear(); for (const [k, v] of saved) state.hubs.set(k, v); }
   } finally { m.restore(); C._setTokenForTests('dropbox', null); }
 });
 test('OneDrive hub: Graph listing, paging, download hosts are checked', async () => {

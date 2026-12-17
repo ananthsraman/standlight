@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- A hub whose automatic check failed showed the result of its last successful check again at every launch, as if it were new; a change found at launch was also reported twice. A change is now reported once, and a failed check only on the hub’s page.
 - A Pencil stroke put down soon after the last one on iPad: a Pencil touch on the music is no longer handed to iPadOS handwriting (Scribble), which could cancel it. Settings › Annotation › Pencil log notes the touches the browser reports, to copy or share when strokes still go missing, and Settings › About shows the build number.
 - Search finds names without their dots, apostrophes and hyphens: “js bach” finds J.S. Bach, “jb arban” finds J.-B. Arban and “dont” finds Don’t. Before, “js bach” found nothing.
 - A zip inside an imported zip is listed in the import log as left out because a zip inside a zip isn’t opened, instead of as an unsupported type.
