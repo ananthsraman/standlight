@@ -32,9 +32,12 @@ export async function signIn(prompt = '') {
 async function api(path, opts = {}, auth = true) {
   const url = new URL(path.startsWith('http') ? path : API + path);
   const headers = { ...(opts.headers || {}) };
+  // The page sends no referrer, but an API key restricted to a website is only accepted with one: a request made
+  // with the key tells Google this site's address (its origin, never the page or what is open in it)
+  let referrerPolicy;
   if (auth && token) headers.Authorization = 'Bearer ' + token;
-  else if (driveApiKey()) url.searchParams.set('key', driveApiKey());
-  const r = await fetch(url, { ...opts, headers });
+  else if (driveApiKey()) { url.searchParams.set('key', driveApiKey()); referrerPolicy = 'origin'; }
+  const r = await fetch(url, { ...opts, headers, ...(referrerPolicy ? { referrerPolicy } : {}) });
   if (r.status === 401 && auth) { token = null; await signIn(); return api(path, opts, auth); }
   if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error.message; } catch { } throw new Error(m); }
   return opts.raw ? r : r.json();

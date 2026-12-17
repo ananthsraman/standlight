@@ -1110,6 +1110,17 @@ test('Cloud hubs: link detection, PKCE, share encoding, safe names; joining a Dr
     try {
       await D.setSetting('driveApiKey', 'AIza-own'); eq(Dr.driveApiKey(), 'AIza-own', "the user's own key is used first");
       await D.setSetting('driveApiKey', ''); eq(Dr.driveApiKey(), U.BUILTIN_DRIVE_API_KEY, 'else the built-in one');
+      // A key restricted to this website only works with a referrer: requests made with it send this site's origin
+      if (U.BUILTIN_DRIVE_API_KEY) {
+        await D.setSetting('driveClientId', '');
+        const real = window.fetch, calls = [];
+        window.fetch = async (u, o = {}) => { calls.push({ url: String(u), o }); return new Response(JSON.stringify(String(u).includes('/files/folder123?') ? { name: 'Choir' } : { files: [] }), { headers: { 'Content-Type': 'application/json' } }); };
+        let tree; try { tree = await Dr.listPublicTree('folder123'); } finally { window.fetch = real; }
+        eq(tree.name, 'Choir', 'a public folder is read with the built-in key, no setup');
+        assert(calls.length >= 2 && calls.every(c => new URL(c.url).searchParams.get('key') === U.BUILTIN_DRIVE_API_KEY), 'every request carries the key');
+        assert(calls.every(c => c.o.referrerPolicy === 'origin' && !c.o.headers?.Authorization), 'and sends the site’s origin as referrer, no token: ' + JSON.stringify(calls.map(c => c.o.referrerPolicy)));
+        assert(/^https:\/\/www\.googleapis\.com\//.test(calls[0].url), 'to Google’s API only');
+      }
       if (!U.BUILTIN_DRIVE_API_KEY) {
         await D.setSetting('driveClientId', '');
         let msg = ''; try { await Dr.listPublicTree('folder123'); } catch (e) { msg = e.message; }
