@@ -816,7 +816,7 @@ export async function purgeScore(s) {
 export async function deleteScores(ids) {
   if (!ids.length) return;
   const hubOwned = ids.filter(id => state.scores.get(id)?.hub);
-  if (!(await confirmDlg(`Move ${ids.length} score${ids.length > 1 ? 's' : ''} to Recently Deleted?` + (hubOwned.length ? ` (${hubOwned.length} come from a shared hub and will come back on next sync unless you leave the hub.)` : ''), { ok: 'Delete', danger: true }))) return;
+  if (!(await confirmDlg(`Move ${ids.length} score${ids.length > 1 ? 's' : ''} to Recently Deleted?` + (hubOwned.length ? ` ${hubOwned.length === 1 ? 'One comes' : hubOwned.length + ' come'} from a shared hub: syncing leaves ${hubOwned.length === 1 ? 'it' : 'them'} in Recently Deleted, and the next sync after a permanent delete adds ${hubOwned.length === 1 ? 'it' : 'them'} again.` : ''), { ok: 'Delete', danger: true }))) return;
   for (const id of ids) { const s = state.scores.get(id); if (s) { s.deletedAt = Date.now(); await saveScore(s); } }
   clearSelection();
   toast(`${ids.length} moved to Recently Deleted`, 4000, { label: 'Undo', fn: async () => { for (const id of ids) { const s = state.scores.get(id); s.deletedAt = 0; await saveScore(s); } } });
