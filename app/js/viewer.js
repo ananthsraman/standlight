@@ -576,6 +576,11 @@ function setupGestures() {
   let start = null, pinch = null, lastTap = 0, lastCenter = 0, moved = false;
   // A fingertip on glass drifts several points during a tap; only a pen or mouse is that still
   const slop = e => e.pointerType === 'touch' ? 18 : 8;
+  // iPadOS can claim a Pencil touch for its own handwriting and gestures (Scribble) and cancel it partway, which loses
+  // a stroke put down soon after the last one. A Pencil touch on the music itself stays with the reader.
+  const keepPencil = e => { if ([...e.changedTouches].some(t => t.touchType === 'stylus') && e.target.closest?.('.pageslot, .anno-input') && !e.target.closest('.link-dot, .spot-chip, button, a, textarea, input')) e.preventDefault(); };
+  st.addEventListener('touchstart', keepPencil, { passive: false });
+  st.addEventListener('touchmove', keepPencil, { passive: false });
   st.addEventListener('pointerdown', e => {
     // A Pencil touch also goes to the pen tools while they are opening (annotating, but no drawing overlay yet)
     const opening = V.annotating && !V.stage.querySelector('.anno-input');

@@ -33,6 +33,7 @@ async function boot() {
   setupDrop();
   setupKeys();
   if (state.settings.midiTurns) startMidi().catch(e => console.warn('MIDI', e));
+  if (state.settings.pencilLog) import('./pencillog.js').then(m => m.setPencilLog(true)).catch(() => { });
   requestPersistence();
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !globalThis.SL_DB_NAME) {
     navigator.serviceWorker.register('sw.js').then(reg => {
