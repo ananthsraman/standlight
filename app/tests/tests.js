@@ -275,6 +275,11 @@ test('Search finds by composer across fields; folders with the same name say whe
     const fr = await import('../js/app.js'); fr.go({ name: 'folder', path: 'Strings/Violin' }); await sleep(300);
     eq(document.querySelector('.folder-tile .folder-where'), null, 'inside a folder, its subfolders need no location');
   } finally { vn.deletedAt = Date.now(); await D.saveScore(vn); }
+  // a score in Recently Deleted isn't offered under Recent on the empty search page
+  await M.pushRecent('score', vn.id); await M.pushRecent('score', S1.id);
+  const A2 = await import('../js/app.js'); A2.go({ name: 'search', q: '' }); await sleep(300);
+  const recentRows = [...document.querySelectorAll('#content .list .lrow')].map(r => r.textContent);
+  assert(recentRows.some(t => t.includes(S1.title)) && !recentRows.some(t => t.includes('Kreutzer 2')), 'Recent leaves out deleted scores: ' + JSON.stringify(recentRows));
   // dots, apostrophes and hyphens needn't be typed
   const p = { title: 'Don’t Stop Partita', composers: ['J.S. Bach'] }, q = { title: 'Sonatina', composers: ['J.-B. Arban'] };
   for (const t of ['js bach', 'J.S. Bach', 'j.s. bach', 'dont stop', 'don’t']) assert(M.scoreMatches(p, t), t);

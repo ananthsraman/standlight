@@ -520,7 +520,7 @@ function renderSearch(content, top, r) {
     r.q = q; try { sessionStorage.setItem('fs.route', JSON.stringify(r)); } catch { } rememberPlace({ route: r });
     if (q === 'is:favorite') { out.replaceChildren(collection(M.liveScores().filter(s => s.favorite), { showPath: true })); return; }
     if (!q) {
-      const rec = (state.settings.recent || []).slice(0, 12).map(x => state.scores.get(x.id)).filter(Boolean);
+      const rec = (state.settings.recent || []).map(x => x.type === 'score' ? state.scores.get(x.id) : null).filter(s => s && !s.deletedAt).slice(0, 12);
       out.replaceChildren(h('div', { class: 'section-h' }, 'Recent'), rec.length ? h('div', { class: 'list' }, rec.map(s => scoreRow(s, { showPath: true }))) : h('p', { class: 'muted' }, 'Type to search your whole library.'));
       return;
     }
