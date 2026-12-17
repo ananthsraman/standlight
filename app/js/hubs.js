@@ -183,7 +183,7 @@ export async function syncHub(hb, verbose = false, isNew = false) {
     hb.lastChanges = (added || updated || removed) ? `${added} new, ${updated} updated, ${removed} removed` : 'up to date';
     await saveHub(hb);
     ui && ui.done(hb.lastChanges);
-    if (!verbose && (added || updated || removed)) toast(`Hub “${hb.name}”: ${hb.lastChanges}`, 5000);
+    if (!verbose && (added || updated || removed)) toast(`Hub “${hb.name}”: ${hb.lastChanges}`, 6000, { label: 'View', fn: () => import('./app.js').then(a => a.go({ name: 'hub', id: hb.id })) });
   } catch (e) {
     if (e.name !== 'NeedSignIn') console.error(e);
     hb.error = hubProblem(e);
@@ -196,9 +196,10 @@ export async function syncHub(hb, verbose = false, isNew = false) {
 export async function autoSyncHubs() {
   if (!navigator.onLine) return;
   for (const hb of state.hubs.values()) if (hb.auto !== false && Date.now() - (hb.lastSync || 0) > 3600e3) {
+    // syncHub reports what changed itself. A check that fails is shown on the hub's page, not repeated at every launch
+    // with the result of the last check that worked.
     try {
       await syncHub(hb, false);
-      if (hb.lastChanges && !/^0 new, 0 updated, 0 removed/.test(hb.lastChanges)) toast(`${hb.name}: ${hb.lastChanges}`, 6000, { label: 'View', fn: () => import('./app.js').then(a => a.go({ name: 'hub', id: hb.id })) });
     } catch (e) { if (!/sign in/i.test(e.message)) console.warn('hub sync', e); }
   }
 }
