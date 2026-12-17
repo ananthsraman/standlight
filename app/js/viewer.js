@@ -928,13 +928,21 @@ async function switchToRelated(r) {
 
 function goToPageDlg() {
   const marks = (V.score.marks || []).map(m => m.label);
-  promptDlg('Go to', { placeholder: `Page 1 – ${V.score.pages.length + (V.score.pageOffset || 0)}${marks.length ? ', a letter (e.g. ' + marks[Math.min(1, marks.length - 1)] + ')' : ''}, or a bookmark name`, ok: 'Go', suggestions: marks, pick: true }).then(v => {
+  const off = V.score.pageOffset || 0, lo = 1 + off, hi = V.score.pages.length + off;
+  const bookmarkFor = v => [...state.bookmarks.values()].find(b => b.scoreId === V.score.id && b.title.toLowerCase().includes(v.toLowerCase()));
+  // a page outside the score, or a name that matches nothing, is said in the dialog (the text stays to fix)
+  const check = v => {
+    if (!v || findMark(V.score, v)) return '';
+    const n = parseInt(v, 10);
+    if (!isNaN(n)) return n < lo || n > hi ? `This score’s pages are numbered ${lo}–${hi}.` : '';
+    return bookmarkFor(v) ? '' : `No page, letter or bookmark called “${v}” in this score.`;
+  };
+  promptDlg('Go to', { placeholder: `Page ${lo} – ${hi}${marks.length ? ', a letter (e.g. ' + marks[Math.min(1, marks.length - 1)] + ')' : ''}, or a bookmark name`, ok: 'Go', suggestions: marks, pick: true, check }).then(v => {
     if (!v) return;
     const m = findMark(V.score, v); if (m) return jumpToMark(m);
     const n = parseInt(v, 10);
     if (!isNaN(n)) return goPage(n - 1 - (V.score.pageOffset || 0));
-    const b = [...state.bookmarks.values()].find(b => b.scoreId === V.score.id && b.title.toLowerCase().includes(v.toLowerCase()));
-    if (b) goPage(b.start - 1); else toast('No such bookmark');
+    const b = bookmarkFor(v); if (b) goPage(b.start - 1);
   });
 }
 
