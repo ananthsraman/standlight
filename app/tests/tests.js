@@ -823,9 +823,18 @@ test('Notes: dated notes on a score and a setlist, saved at once, plain text, ba
   typeDur('3:3x'); const note = document.querySelector('.sheet .dur-note');
   assert(!note.hidden && /isn’t read as a length/.test(note.textContent) && durBox.getAttribute('aria-invalid') === 'true', 'unreadable duration is pointed out: ' + note.textContent);
   typeDur('3 min'); assert(note.hidden, 'note goes once it reads');
+  // Printed number of the first page: 0 is kept (was turned into 1), decimals round to a whole page
+  const off0 = sc.pageOffset || 0;
+  const typeFirst = v => { const b = [...document.querySelectorAll('.sheet label.field')].find(l => l.firstChild.textContent === 'Printed page number of first page').querySelector('input'); b.value = v; b.dispatchEvent(new Event('input')); };
+  typeFirst('0');
   [...document.querySelectorAll('.sheet button')].find(b => b.textContent === 'Save').click(); await sleep(300);
   eq(state.scores.get(sc.id).noteLog.length, 1, 'Save keeps the note');
   eq(state.scores.get(sc.id).duration, 180, '"3 min" saved as 3:00 (was 0)');
+  eq(state.scores.get(sc.id).pageOffset, -1, 'first page printed as 0 is kept');
+  L.editScore(state.scores.get(sc.id)); await sleep(300); typeFirst('2.6');
+  [...document.querySelectorAll('.sheet button')].find(b => b.textContent === 'Save').click(); await sleep(300);
+  eq(state.scores.get(sc.id).pageOffset, 2, '2.6 rounds to printed page 3');
+  { const cur = state.scores.get(sc.id); cur.pageOffset = off0; await D.saveScore(cur); }
   for (const [t, v] of [['3:30', 210], ['1:02:30', 3750], ['3.5', 210], ['3m 30s', 210], ['90s', 90], ['', 0], ['3:75', null], ['abc', null]]) eq(U.parseDuration(t), v, 'parseDuration ' + t);
   { const cur = state.scores.get(sc.id); cur.duration = dur0; await D.saveScore(cur); }
   const sl = { id: D.uid('l_'), title: 'Notes setlist', createdAt: Date.now(), sort: 'manual', smart: null, items: [] }; await D.saveSetlist(sl);
