@@ -1696,9 +1696,11 @@ test('Takes: record the whole piece or a section, pages follow, star the best, c
     eq(K.sectionsFor(sc).map(s => s.title), ['Whole piece', 'II. Andante']);
     eq(K.sectionAt(sc, 3).id, mv.id, 'page 4 is in the Andante'); eq(K.sectionAt(sc, 0).id, K.WHOLE);
     await Vw.openScore(sc.id, { page: 3 }); await sleep(300);
+    sc.pageOffset = 4; await D.saveScore(sc); // printed numbering from 5
     await K.openTakes(sc); await sleep(200);
     const panel = document.querySelector('.takes-panel'); assert(panel, 'Takes panel opens');
     eq(panel.querySelector('select').value, mv.id, 'defaults to the section you are in');
+    eq([...panel.querySelectorAll('option')].map(o => o.textContent), ['Whole piece', 'II. Andante (p. 7–9)'], 'sections use the printed page numbers, as the Bookmarks menu does');
     const rec = () => [...panel.querySelectorAll('button')].find(b => /Record|Stop/.test(b.innerText));
     // take 1: whole piece, turning one page while recording
     panel.querySelector('select').value = K.WHOLE; panel.querySelector('select').dispatchEvent(new Event('change'));
