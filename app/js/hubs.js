@@ -17,20 +17,21 @@ const HUB_ROOT = 'Hubs';
 
 export async function renderHubs(content, top) {
   const L = await import('./library.js');
-  L.topbar(top, { title: 'Shared Hubs', actions: [btn('Subscribe', () => subscribeFlow(), { icon: 'plus', class: 'sm primary' })] });
+  L.topbar(top, { title: 'Shared Hubs', actions: [btn('Join', () => subscribeFlow(), { icon: 'plus', class: 'sm primary' })] });
   const hubs = Array.from(state.hubs.values());
   content.replaceChildren(
     h('div', { class: 'banner' }, icon('hub', 28), h('div', {}, h('b', {}, 'One library, kept in sync for everyone. '),
-      'A teacher, section leader or band librarian keeps a hub up to date; everyone who subscribes gets new parts, corrections and setlists automatically — no more emailing PDFs. Your own markings stay on your copy.')),
+      'A teacher, section leader or band librarian keeps a hub up to date; everyone who joins gets new parts, corrections and setlists automatically — no more emailing PDFs. Your own markings stay on your copy.')),
     hubs.length ? h('div', { class: 'list' }, hubs.map(hb => h('div', { class: 'lrow', onclick: () => import('./app.js').then(a => a.go({ name: 'hub', id: hb.id })) },
       icon('hub', 22), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, hb.name), h('div', { class: 'sub' }, `${count(scoresIn(hubFolder(hb), true).length, 'score')} · synced ${fmtAgo(hb.lastSync)}` + (hb.error ? ' · ⚠︎ ' + hb.error : ''))),
       btn('Sync', e => { e.stopPropagation(); syncHub(hb, true); }, { class: 'sm', icon: 'sync' })))) : null,
     h('div', { class: 'section-h' }, 'Join a hub'),
-    h('div', { class: 'row gap wrap' }, btn('Subscribe with a link', () => subscribeFlow(), { icon: 'link', class: 'primary' })),
-    h('div', { class: 'section-h' }, 'Run your own hub'),
-    h('p', { class: 'small muted' }, 'Easiest: put PDFs in a Google Drive, Dropbox or OneDrive folder (subfolders become folders), share it, and send members the folder link. Changes you make there reach everyone on their next sync. Or long-press any folder › “Share as Hub…” to package it with a hub.json for Google Drive, GitHub or any website. Dropbox and OneDrive need a one-time free key: Settings › Dropbox & OneDrive.'),
-    btn('Create hub from a folder…', () => L.pickFolder('Folder to share as a hub', f => publishHubFlow(f)), { icon: 'export' }));
-}
+    h('p', { class: 'small muted' }, 'Someone sent you a hub link: paste it here.'),
+    h('div', { class: 'row gap wrap' }, btn('Join with a Link', () => subscribeFlow(), { icon: 'link', class: 'primary' })),
+    h('div', { class: 'section-h' }, 'Share your own folder'),
+    h('p', { class: 'small muted' }, 'Pick a folder; Standlight puts it in your Google Drive and gives you a link to send. Scores you add or change later reach everyone who joined. (Also on any folder: long-press › Share Folder.)'),
+    btn('Share a Folder…', () => L.pickFolder('Folder to share', f => hubSetup(f)), { icon: 'export' }),
+    h('p', { class: 'small muted' }, 'Already keep your PDFs in a shared Google Drive, Dropbox or OneDrive folder? Its folder link works as a hub link too. Dropbox and OneDrive need a one-time free key: Settings › Dropbox & OneDrive.'));}
 
 // Names that are object internals in JavaScript; a hub item or setlist entry with one of these is ignored
 const RESERVED = /^(__proto__|constructor|prototype)$/;
@@ -60,7 +61,7 @@ export async function renderHub(content, top, r) {
 
 export async function subscribeFlow() {
   // a link that isn't one stays in the box with the reason under it, so a small typo doesn't mean pasting it again
-  const url = await promptDlg('Hub link', { placeholder: 'Google Drive, Dropbox or OneDrive folder link, or https://…/hub.json', ok: 'Subscribe', autocapitalize: 'off', check: linkProblem });
+  const url = await promptDlg('Paste the link you were sent', { placeholder: 'A Google Drive, Dropbox or OneDrive folder link, or a hub.json address', ok: 'Join', autocapitalize: 'off', check: linkProblem });
   if (!url) return;
   return subscribeTo(url.trim());
 }
@@ -77,12 +78,19 @@ export async function subscribeTo(url) {
   const hb = { id: uid('h_'), url, kind: drive ? 'drive' : cloud || 'url', driveId: drive?.[1], name: 'New Hub', items: {}, lastSync: 0, auto: true, createdAt: Date.now() };
   if (cloud && !C.hasToken(cloud)) return C.startSignIn(cloud, { action: 'subscribe', url }).catch(e => toast(e.message, 6000));
   try {
-    await syncHub(hb, true, true);
-    toast('Subscribed to ' + hb.name);
+    const r = await syncHub(hb, true, true);
+    toast(r?.added ? `Added ${count(r.added, 'score')} to “${hb.name}”` : `Joined “${hb.name}”. It has no scores yet; new ones arrive when it’s updated.`, 6000);
     import('./app.js').then(a => a.go({ name: 'hub', id: hb.id }));
-  } catch (e) { toast('Could not load hub: ' + e.message, 6000); }
+  } catch { /* the progress sheet says why, in plain words */ }
 }
 
+/** Why joining didn't work, in plain words. A Drive folder that isn't shared by link answers 'not found'. */
+export const DRIVE_NOT_SHARED = 'Google Drive didn’t open that folder. Standlight can open a Drive folder only when it’s shared as “Anyone with the link”; the person who sent it sets that in Google Drive (Share › General access). School and work accounts often don’t allow it.';
+export function joinProblem(hb, e) {
+  const msg = e?.message || String(e);
+  if (hb.kind === 'drive' && /not found|HTTP 40[34]|permission|insufficient/i.test(msg)) return DRIVE_NOT_SHARED;
+  return 'Couldn’t join: ' + hubProblem(e);
+}
 // Fetch remote listing → [{key, path, title, version, fetch(): Promise<ArrayBuffer>, meta}]
 async function remoteListing(hb, interactive = false) {
   if (hb.kind === 'dropbox' || hb.kind === 'onedrive') {
@@ -122,7 +130,7 @@ export function hubProblem(e) {
     : 'The hub link couldn’t be reached: the site didn’t answer, or it doesn’t let other sites read its files.';
 }
 export async function syncHub(hb, verbose = false, isNew = false) {
-  const ui = verbose ? progressUI('Syncing ' + hb.name) : null;
+  const ui = verbose ? progressUI(isNew ? 'Joining the hub' : 'Syncing ' + hb.name) : null;
   try {
     const remote = await remoteListing(hb, verbose);
     hb.folderName = hb.folderName || hb.name.replace(/\//g, '-');
@@ -182,13 +190,14 @@ export async function syncHub(hb, verbose = false, isNew = false) {
     hb.lastSync = Date.now(); hb.error = '';
     hb.lastChanges = (added || updated || removed) ? `${added} new, ${updated} updated, ${removed} removed` : 'up to date';
     await saveHub(hb);
-    ui && ui.done(hb.lastChanges);
+    ui && ui.done(isNew ? (added ? `Added ${count(added, 'score')} to “${hb.name}”` : 'Joined: no scores in it yet') : hb.lastChanges);
     if (!verbose && (added || updated || removed)) toast(`Hub “${hb.name}”: ${hb.lastChanges}`, 6000, { label: 'View', fn: () => import('./app.js').then(a => a.go({ name: 'hub', id: hb.id })) });
+    return { added, updated, removed };
   } catch (e) {
     if (e.name !== 'NeedSignIn') console.error(e);
     hb.error = hubProblem(e);
     if (!isNew) await saveHub(hb);
-    ui && (ui.log(hb.error, 'err'), ui.done('Sync failed', null, { failed: true }));
+    ui && (ui.log(isNew ? joinProblem(hb, e) : hb.error, 'err'), ui.done(isNew ? 'Couldn’t join' : 'Sync failed', null, { failed: true }));
     if (isNew) throw e;
   }
 }
@@ -218,21 +227,67 @@ async function leaveHub(hb) {
   import('./app.js').then(a => a.go({ name: 'hubs' }, { replace: true }));
 }
 
-// ---------- Publishing ----------
-export async function publishHubFlow(folder) {
+// ---------- Sharing a folder ----------
+const fk = (el, k, disabled = false) => { el.dataset.fk = k; el.disabled = disabled; return el; };
+// One entry point, one question: keep people updated (a hub) or send a one-time copy.
+export function shareFolderFlow(folder) {
   const scores = scoresIn(folder, true);
   if (!scores.length) return toast('That folder is empty');
-  const name = await promptDlg('Hub name', { value: baseName(folder) });
-  if (!name) return;
-  const notes = await promptDlg('Message for members (optional)', { multiline: true, placeholder: 'e.g. Concert Dec 14 — bring the Brahms. New bowings in mvt 2.' });
-  const ann = await confirmDlg('Include your annotations (flattened into the PDFs)? Members will see your markings, e.g. bowings or cuts.', { ok: 'Include markings', title: 'Markings' });
+  const name = baseName(folder) || 'Library';
+  const choice = (ic, title, sub, fn, fk) => h('button', { type: 'button', class: 'gi click share-choice', 'data-fk': fk, onclick: fn }, icon(ic, 28), h('div', { class: 'grow' }, h('b', {}, title), h('div', { class: 'small muted' }, sub)), icon('fwd', 16));
+  const sh = sheet(`Share “${name}”`, h('div', { class: 'dlg' },
+    h('p', {}, `${count(scores.length, 'score')}. How should the other people get ${scores.length === 1 ? 'it' : 'them'}?`),
+    h('div', { class: 'group' },
+      choice('hub', 'Keep them updated', 'A shared hub. They join once with a link; scores you add or change here reach them.', () => { sh.close(); hubSetup(folder); }, 'hub'),
+      choice('share', 'Send a one-time copy', 'One file for AirDrop, Messages or Mail. Changes after that don’t reach them.', () => { sh.close(); import('./export.js').then(m => m.sendFolder(folder)); }, 'copy'))), { size: 'small' });
+  return sh;
+}
+/** Settings, scrolled to the Google Drive part (the Client ID box), so it isn't a hunt down the page. */
+export async function openDriveSetup() {
+  (await import('./app.js')).go({ name: 'settings' });
+  for (let i = 0; i < 40; i++) { const el = document.querySelector('input[placeholder$=".apps.googleusercontent.com"]'); if (el) return el.closest('section')?.scrollIntoView({ block: 'start' }); await new Promise(r => setTimeout(r, 50)); }
+}
+// Kept for links from older menus
+export const publishHubFlow = folder => hubSetup(folder);
+
+/** The hub step: name, markings and an optional message on one screen, then Publish (or what publishing needs). */
+export function hubSetup(folder) {
+  const scores = scoresIn(folder, true);
+  if (!scores.length) return toast('That folder is empty');
+  const driveReady = !!state.settings.driveClientId;
+  const nameIn = h('input', { type: 'text', value: baseName(folder) || 'Hub', 'aria-label': 'Hub name', 'data-fk': 'name' });
+  const annIn = h('input', { type: 'checkbox', 'data-fk': 'ann' });
+  const notesIn = h('textarea', { rows: 3, 'data-fk': 'notes', placeholder: 'e.g. Concert Dec 14: bring the Brahms. New bowings in mvt 2.' });
+  const opts = () => ({ name: nameIn.value.trim() || baseName(folder) || 'Hub', notes: notesIn.value.trim(), ann: annIn.checked });
+  const sh = sheet('Keep them updated', h('div', { class: 'dlg hub-setup' },
+    h('label', { class: 'field' }, 'Hub name', nameIn),
+    h('label', { class: 'row gap' }, annIn, h('span', {}, 'Include my markings', h('div', { class: 'small muted' }, 'Drawn into the PDFs, so members see your bowings, cuts and fingerings.'))),
+    h('details', {}, h('summary', {}, 'Add a message for members (optional)'), notesIn),
+    driveReady
+      ? h('p', { class: 'small muted' }, `The ${count(scores.length, 'score')} go into a folder in your Google Drive that anyone with the link can view. You get the link to send.`)
+      : h('div', { class: 'banner warn' }, icon('drive'), h('div', {},
+          h('b', {}, 'Google Drive isn’t connected to Standlight yet. '),
+          'A hub is published to a folder in your Google Drive. Connecting Drive is a one-time setup: a free Client ID from Google Cloud, about 5 minutes, in Settings › Google Drive.',
+          h('div', { class: 'row gap', style: { marginTop: '8px' } }, fk(btn('Open Google Drive Setup', () => { sh.close(); openDriveSetup(); }, { class: 'sm' }), 'setup')))),
+    h('div', { class: 'row end gap' }, btn('Cancel', () => sh.close()),
+      fk(btn('Publish to Google Drive', async () => { const o = opts(); sh.close(); const files = await buildHubFiles(folder, o); if (files) publishToDrive(o.name, files); }, { class: 'primary', icon: 'drive' }), 'publish', !driveReady)),
+    h('details', { class: 'small' }, h('summary', {}, 'Advanced: host it somewhere else'),
+      h('p', { class: 'small muted' }, 'Save a hub package (.zip) with a hub.json, for GitHub, Netlify or any website that lets other sites read its files. Members join with the hub.json address.'),
+      fk(btn('Save Hub Package (.zip)', async () => { const o = opts(); sh.close(); const files = await buildHubFiles(folder, o); if (files) saveFile(new Blob([window.fflate.zipSync(files)], { type: 'application/zip' }), o.name + ' (hub).zip'); }, { class: 'sm', icon: 'zip' }), 'zip'))), { size: 'small' });
+  return sh;
+}
+
+/** The hub's files: each score's PDF (with markings if asked), hub.json and a README. Null if it was stopped. */
+export async function buildHubFiles(folder, { name, notes = '', ann = false }) {
+  const scores = scoresIn(folder, true);
   const { buildPdf } = await import('./export.js');
-  const ui = progressUI('Packaging hub');
+  const ui = progressUI('Packaging ' + name);
   const files = {}; const items = [];
   const setlists = Array.from(state.setlists.values()).filter(sl => (sl.items || []).some(it => it.type === 'score' && scores.some(s => s.id === it.id)));
   let i = 0;
   const fileFor = new Map();
   for (const s of scores) {
+    if (ui.cancelled) { ui.close(); return null; }
     i++; ui.set(i, scores.length, s.title);
     const rel = cleanPath(s.path).slice(cleanPath(folder).length).replace(/^\//, '');
     let file = joinPath(rel, s.title.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf');
@@ -245,12 +300,28 @@ export async function publishHubFlow(folder) {
   }
   const manifest = { name, notes: notes || '', updated: new Date().toISOString(), generator: 'Standlight', items, setlists: setlists.map(sl => ({ title: sl.title, items: sl.items.filter(it => it.type === 'score' && fileFor.has(it.id)).map(it => fileFor.get(it.id)) })) };
   files['hub.json'] = [window.fflate.strToU8(JSON.stringify(manifest, null, 2)), { level: 6 }];
-  files['README.txt'] = [window.fflate.strToU8(`Standlight Hub: ${name}\n\nPublish the CONTENTS of this folder to any website that allows cross-origin requests, e.g.:\n • GitHub: create a public repo, upload everything, then share https://raw.githubusercontent.com/<you>/<repo>/main/hub.json\n • Netlify Drop (app.netlify.com/drop): drag the folder, share https://<site>.netlify.app/hub.json\n\nOr upload the PDFs (keeping subfolders) to a Google Drive folder shared as “Anyone with the link” and share that folder link.\n\nMembers: Standlight › Shared Hubs › Subscribe, paste the link.\nTo update: change the folder in Standlight, Share as Hub again, and re-upload. Everyone syncs automatically.\n`), { level: 6 }];
-  const zip = window.fflate.zipSync(files);
-  ui.done('Hub package ready');
-  const opts = sheet('Publish “' + name + '”', h('div', { class: 'dlg' },
-    h('p', {}, `${count(items.length, 'score')} packaged.`),
-    h('div', { class: 'group' },
-      h('div', { class: 'gi click', onclick: () => saveFile(new Blob([zip], { type: 'application/zip' }), name + ' (hub).zip') }, icon('zip'), h('div', { class: 'grow' }, h('b', {}, 'Save hub package (.zip)'), h('div', { class: 'small muted' }, 'Upload its contents to GitHub, Netlify or any web host; share the hub.json link.'))),
-      state.settings.driveClientId ? h('div', { class: 'gi click', onclick: async () => { opts.close(); const D = await import('./drive.js'); await D.publishFolderToDrive(name, files); } }, icon('drive'), h('div', { class: 'grow' }, h('b', {}, 'Publish to Google Drive'), h('div', { class: 'small muted' }, 'Creates/updates a Drive folder and makes it viewable by link.'))) : null)), { size: 'small' });
+  files['README.txt'] = [window.fflate.strToU8(`Standlight Hub: ${name}\n\nPublish the CONTENTS of this folder to any website that allows cross-origin requests, e.g.:\n • GitHub: create a public repo, upload everything, then share https://raw.githubusercontent.com/<you>/<repo>/main/hub.json\n • Netlify Drop (app.netlify.com/drop): drag the folder, share https://<site>.netlify.app/hub.json\n\nOr upload the PDFs (keeping subfolders) to a Google Drive folder shared as “Anyone with the link” and share that folder link.\n\nMembers: Standlight › Shared Hubs › Join with a Link, and paste the link.\nTo update: change the folder in Standlight, share it again, and re-upload. Everyone syncs automatically.\n`), { level: 6 }];
+  ui.close();
+  return files;
+}
+
+// What to say when Google didn't make the folder viewable by link
+export const PUBLIC_BLOCKED = 'Google didn’t allow this folder to be opened by anyone with the link, so members can’t join yet. School and work Google accounts often block that kind of sharing. A personal Google account allows it; or, in Google Drive, set the folder’s General access to “Anyone with the link”.';
+async function publishToDrive(name, files) {
+  let r;
+  try { r = await (await import('./drive.js')).publishFolderToDrive(name, files); }
+  catch (e) { return toast(e.message || String(e), 8000); }
+  if (r) publishedSheet(name, r);
+}
+/** After publishing: the link with one big Copy / Share, and one line on what the other person does. */
+export function publishedSheet(name, { link, isPublic, error = '', note = '' }) {
+  const copy = () => navigator.clipboard.writeText(link).then(() => toast('Link copied')).catch(() => toast('The link couldn’t be copied here; select it above and copy it.'));
+  return sheet(isPublic ? `“${name}” is shared` : `“${name}” is in your Drive, not shared yet`, h('div', { class: 'dlg hub-published' },
+    isPublic ? null : h('div', { class: 'banner warn' }, icon('info'), h('div', {}, PUBLIC_BLOCKED, error ? h('div', { class: 'tiny muted' }, 'Google said: ' + error) : null)),
+    h('div', { class: 'code', style: { userSelect: 'all' } }, link),
+    h('div', { class: 'row gap wrap' },
+      fk(btn('Copy Link', copy, { class: 'primary big', icon: 'link' }), 'copy'),
+      navigator.share ? btn('Share…', () => navigator.share({ url: link, title: name }).catch(() => { }), { class: 'big', icon: 'share' }) : null),
+    h('p', {}, (isPublic ? 'They open' : 'Once the folder can be opened by link, they open') + ' Standlight › Shared Hubs › Join with a Link, and paste it. When you add or change scores in this folder, share it again and everyone gets the changes.'),
+    note ? h('p', { class: 'small muted' }, note) : null), { size: 'small' });
 }

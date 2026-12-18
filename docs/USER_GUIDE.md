@@ -54,7 +54,7 @@ In Standlight, Import › Switch from forScore takes the archive, or the backup 
   * iCloud shared folders aren't supported: Apple offers no web access to them. For one-off imports, use *Import › Files › iCloud Drive*.
 
 ### Hosting a hub yourself (hub.json)
-The easiest route is to long-press a folder, choose **Share as Hub…**, and publish it to Google Drive. To host on GitHub Pages, Netlify or any static site instead, upload your PDFs next to a `hub.json` like this:
+The easiest route is to long-press a folder, choose **Share Folder… › Keep them updated**, and publish it to Google Drive. To host on GitHub Pages, Netlify or any static site instead, upload your PDFs next to a `hub.json` like this:
 ```json
 {
   "name": "Youth Orchestra Violins",

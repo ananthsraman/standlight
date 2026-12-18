@@ -25,7 +25,7 @@ Standlight has no server, so it signs in with an app key that belongs to you. Fo
 
 Open Standlight from the **Home Screen icon**, not from Safari.
 
-1. In the sidebar, open *Shared Hubs*, then choose *Subscribe with a link*. Paste the Dropbox folder's share link.
+1. In the sidebar, open *Shared Hubs*, then choose *Join with a Link*. Paste the Dropbox folder's share link.
 2. Tap *Sync* on the new hub. Standlight says it isn't signed in yet, and the sign-in opens.
 3. Watch where the Dropbox page appears. Note which of these you see:
    - **A.** inside the Standlight window;
