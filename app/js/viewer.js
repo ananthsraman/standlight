@@ -1085,9 +1085,30 @@ function manageBookmarks() {
     btn('Import table of contents (CSV: title,start,end)', async () => {
       const { pickFiles } = await import('./util.js'); const [f] = await pickFiles({ accept: '.csv,.tsv,.txt', multiple: false }); if (!f) return;
       const { parseCSV } = await import('./importer.js');
-      for (const r of parseCSV(await f.text())) { const st = parseInt(r[1]); if (!st) continue; await saveBookmark({ id: uid('b_'), scoreId: sc.id, title: r[0], start: st, end: parseInt(r[2]) || st, createdAt: Date.now() }); }
+      const { rows, left } = tocRows(parseCSV(await f.text()), sc.pages.length);
+      for (const r of rows) await saveBookmark({ id: uid('b_'), scoreId: sc.id, title: r.title, start: r.start, end: r.end, createdAt: Date.now() });
       list.replaceChildren(...draw()); V.bottomBar._built = false; updateBottom();
+      toast(tocMessage(rows.length, left, sc.pages.length), 6000);
     }, { class: 'sm', icon: 'import' })));
+}
+
+// Table-of-contents rows (title, first page, last page, PDF numbering): rows whose pages aren't in the score,
+// or whose last page comes before the first, are left out and counted.
+export function tocRows(csvRows, n) {
+  const rows = []; let left = 0;
+  for (const r of csvRows) {
+    const st = parseInt(r[1]); if (!st && st !== 0) continue; // a header or a row without a page number
+    const en = r[2] != null && String(r[2]).trim() !== '' ? parseInt(r[2]) : st;
+    if (!(st >= 1 && en >= st && en <= n)) { left++; continue; }
+    rows.push({ title: String(r[0] || '').trim() || `pp.${st}–${en}`, start: st, end: en });
+  }
+  return { rows, left };
+}
+export function tocMessage(added, left, n) {
+  if (!added && !left) return 'No rows with a page number in that file.';
+  const a = added === 1 ? 'Added 1 bookmark.' : `Added ${added} bookmarks.`;
+  if (!left) return a;
+  return `${a} ${left === 1 ? '1 row was left out: its pages aren’t' : left + ' rows were left out: their pages aren’t'} in this score’s 1–${n}, or the last page comes before the first.`;
 }
 
 async function toggleFlag() {
