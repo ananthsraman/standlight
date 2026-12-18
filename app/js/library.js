@@ -1007,7 +1007,7 @@ export function editScore(s, draft = null) {
       f('Key', keySel), f('Status', statusSel),
       f('Tempo (BPM)', inp('bpm', 'number', { min: 0, max: 400 })), f('Time signature', inp('timeSig')),
       f('Duration', h('div', {}, durIn, durNote)), f('Reference / catalog #', inp('reference')),
-      f('Printed page number of first page', h('input', { type: 'number', value: (d.pageOffset || 0) + 1, oninput: e => d.pageOffset = (+e.target.value || 1) - 1 })),
+      f('Printed page number of first page', h('input', { type: 'number', step: 1, value: (d.pageOffset || 0) + 1, oninput: e => { const v = e.target.value.trim(); d.pageOffset = v === '' ? 0 : Math.round(+v) - 1; } })),
       f('Related scores (parts, full score, reduction…)', relatedBox, true),
       f('Notes', notesFor(s, d), true)),
     h('datalist', { id: 'keylist' }, KEYS.map(k => h('option', { value: k }))));
