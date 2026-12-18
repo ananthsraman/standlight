@@ -307,7 +307,7 @@ export async function renderBackup(content, top) {
       h('div', { class: 'gi small muted' }, 'Without a Google account, a backup file made on one device can be synced into another with Restore From Backup › Sync. Either way, a restore point is saved before every sync, so it can always be undone.')),
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, 'Restore'),
     h('div', { class: 'group' },
-      row('import', 'Restore From Backup…', 'Pick a .standlight backup from Files, iCloud, Drive or USB — sync, merge or replace', async () => { const [f] = await pickFiles({ accept: '.freescore,.zip', multiple: false }); if (f) restoreBackup(f); })),
+      row('import', 'Restore From Backup…', 'Pick a .standlight backup from Files, iCloud, Drive or USB — sync, merge or replace', async () => { const [f] = await pickFiles({ accept: '.standlight,.freescore,.zip', multiple: false }); if (f) restoreBackup(f); })),
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, 'Automatic safety snapshots'),
     h('div', { class: 'group' },
       snaps.length ? snaps.map(sn => h('div', { class: 'gi' }, icon('clock'), h('div', { class: 'grow' }, new Date(sn.at).toLocaleString(), h('div', { class: 'small muted' }, (sn.label ? sn.label + ' · ' : '') + `${sn.count} scores · metadata, setlists, bookmarks & annotations`)), btn('Restore', () => restoreSnapshot(sn), { class: 'sm' })))
