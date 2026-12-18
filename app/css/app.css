@@ -215,6 +215,11 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); font-weight: 500; }
 .quick button .ic { color: var(--accent); }
+.banner.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); align-items: flex-start; }
+.btn.big { min-height: 48px; padding: 0 22px; font-size: 1.05em; }
+.share-choice { width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; }
+.hub-setup details, .hub-published .code { margin: 10px 0; }
+.hub-setup details textarea { width: 100%; margin-top: 6px; }
 .banner { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--accent-2); margin-bottom: 14px; }
 
 /* ---------- Viewer ---------- */

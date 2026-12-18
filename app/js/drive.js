@@ -207,25 +207,26 @@ export async function publishFolderToDrive(name, files) {
   };
   const entries = Object.entries(files).filter(([k]) => k.endsWith('.pdf'));
   let i = 0;
-  for (const [path, [bytes]] of entries) {
+  try { for (const [path, [bytes]] of entries) {
     i++; ui.set(i, entries.length, path);
     const parts = path.split('/'); const fname = parts.pop();
     const parent = await getFolder(parts.join('/'));
     const q = encodeURIComponent(`name = '${fname.replace(/'/g, "\\'")}' and '${parent}' in parents and trashed = false`);
     const ex = (await api(`/files?q=${q}&fields=files(id)`)).files[0];
     await uploadFile(new Blob([bytes], { type: 'application/pdf' }), fname, parent, 'application/pdf', ex?.id);
-  }
+  } } catch (e) { ui.log(e.message || String(e), 'err'); ui.done(`Publishing stopped after ${i - 1} of ${entries.length}`, null, { failed: true }); return null; }
   // Scores taken out of the folder since it was last shared: their PDFs go to the Drive trash (restorable there),
   // so they leave members' libraries at their next sync
   const keep = new Set(entries.map(([p]) => cleanPath(p)));
-  try { const n = await trashLeftovers(root, keep); if (n) ui.log(`${n === 1 ? '1 score' : n + ' scores'} no longer in the folder: moved to the Drive trash, so members no longer get ${n === 1 ? 'it' : 'them'}`); }
-  catch (e) { ui.log('Scores taken out of the folder are still in the Drive folder: ' + e.message, 'err'); }
-  try { await api(`/files/${root}/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) }); } catch (e) { ui.log('Could not make the folder public: ' + e.message + ' — share it manually in Drive.', 'err'); }
-  const link = 'https://drive.google.com/drive/folders/' + root;
-  ui.done('Published');
-  sheet('Hub Published', h('div', { class: 'dlg' }, h('p', {}, 'Send this link to your members. They choose Shared Hubs › Subscribe and paste it:'), h('div', { class: 'code' }, link),
-    btn('Copy Link', () => navigator.clipboard.writeText(link).then(() => toast('Copied')), { class: 'primary' }),
-    navigator.share ? btn('Share…', () => navigator.share({ url: link, title: name }).catch(() => { })) : null), { size: 'small' });
+  let note = '';
+  try { const n = await trashLeftovers(root, keep); if (n) note = `${n === 1 ? '1 score' : n + ' scores'} no longer in the folder went to the Drive trash, so members no longer get ${n === 1 ? 'it' : 'them'}.`; }
+  catch (e) { note = 'Scores taken out of the folder are still in the Drive folder: ' + e.message; }
+  // Anyone with the link can view: school and work accounts often refuse this, which the caller explains
+  let isPublic = true, error = '';
+  try { await api(`/files/${root}/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) }); }
+  catch (e) { isPublic = false; error = e.message || String(e); }
+  ui.close();
+  return { link: 'https://drive.google.com/drive/folders/' + root, isPublic, error, note };
 }
 
 // ---------- Two-way library sync through the user's own Google Drive ----------

@@ -920,6 +920,27 @@ test('Restore (merge) brings back a permanently deleted score with its PDF; a se
   // Send Folder: one file that the person receiving it adds as a copy, without the Sync / Replace choice of a whole backup
   const E = await import('../js/export.js');
   const sh = E.sendFolder('Zips/Band Book'); assert(sh && /2 scores in one file/.test(sh.body.textContent) && /one-time copy/.test(sh.body.textContent) && /hub keeps members up to date/.test(sh.body.textContent), 'says what is sent and how it differs from a hub'); sh.close(); await sleep(250);
+  // Share Folder: one question first, keep them updated (a hub) or send a one-time copy
+  { const Hb = await import('../js/hubs.js'); const c0 = state.settings.driveClientId; await D.setSetting('driveClientId', '');
+    try {
+      let s1 = Hb.shareFolderFlow('Zips/Band Book'); await sleep(250);
+      eq([...s1.body.querySelectorAll('.share-choice b')].map(b => b.textContent), ['Keep them updated', 'Send a one-time copy'], 'two choices, each explained');
+      s1.body.querySelector('[data-fk="copy"]').click(); await sleep(300);
+      assert(/2 scores in one file/.test([...document.querySelectorAll('.sheet-wrap:not(.closing)')].pop().textContent), 'a one-time copy is Send Folder'); closeSheets(); await sleep(250);
+      s1 = Hb.shareFolderFlow('Zips/Band Book'); await sleep(250); s1.body.querySelector('[data-fk="hub"]').click(); await sleep(300);
+      const hs = [...document.querySelectorAll('.sheet-wrap:not(.closing)')]; eq(hs.length, 1, 'the hub step is one screen, not a row of prompts'); const t = hs[0];
+      eq(t.querySelector('[data-fk="name"]').value, 'Band Book', 'the name starts as the folder name');
+      assert(t.querySelector('input[type=checkbox][data-fk="ann"]') && t.querySelector('details [data-fk="notes"]'), 'markings is a switch on the same screen; the message is tucked away');
+      assert(t.querySelector('[data-fk="publish"]').disabled && /Google Drive isn’t connected to Standlight yet/.test(t.textContent) && t.querySelector('[data-fk="setup"]'), 'without Drive: Publish is shown, with what it needs and the way to set it up');
+      assert(t.querySelector('details [data-fk="zip"]'), 'the .zip route is under Advanced');
+      closeSheets(); await sleep(250);
+      const files = await Hb.buildHubFiles('Zips/Band Book', { name: 'Band Book', notes: 'Hi' }); const man = JSON.parse(new TextDecoder().decode(files['hub.json'][0]));
+      eq([man.name, man.notes, man.items.length], ['Band Book', 'Hi', 2], 'the hub files'); await sleep(250);
+      const ps = Hb.publishedSheet('Band Book', { link: 'https://drive.google.com/drive/folders/x1', isPublic: false, error: 'Sharing outside the domain is not allowed' });
+      assert(ps.body.textContent.includes(Hb.PUBLIC_BLOCKED) && /Google said: Sharing outside/.test(ps.body.textContent), 'link sharing refused: said in plain words');
+      assert(ps.body.querySelector('[data-fk="copy"]') && /Shared Hubs › Join with a Link/.test(ps.body.textContent), 'one big Copy Link, and what the other person does'); assert(/Once the folder can be opened by link/.test(ps.body.textContent), 'and that joining waits for link sharing'); ps.close(); await sleep(250);
+      const ok = Hb.publishedSheet('Band Book', { link: 'https://drive.google.com/drive/folders/x1', isPublic: true }); assert(!ok.body.textContent.includes(Hb.PUBLIC_BLOCKED)); ok.close(); await sleep(250);
+    } finally { await D.setSetting('driveClientId', c0 || ''); closeSheets(); await sleep(200); } }
   const band = [...state.scores.values()].filter(s => s.path.startsWith('Zips/Band Book') && !s.deletedAt);
   const pkg = new File([await B.buildBackupZip({ scoreIds: band.map(s => s.id), includeSettings: false, title: 'Band Book' })], 'Band Book.standlight');
   const m = await B.peekManifest(pkg); eq(m.kind, 'package'); eq(m.scores.length, 2, 'the manifest is read from the start of the file');
@@ -1191,7 +1212,9 @@ test('Security: a hostile shared-hub listing is cleaned up', async () => {
   const real = window.fetch; window.fetch = async (u, o) => String(u).endsWith('hub.json') ? new Response(JSON.stringify(hubJson)) : String(u).includes('Good%20Part') || String(u).includes('Good Part') ? new Response(pdf) : real(u, o);
   try {
     const hb = { id: 'h_test', url: 'https://example.test/hub.json', kind: 'url', name: 'New Hub', items: {}, lastSync: 0, auto: false, createdAt: Date.now() };
-    await H.syncHub(hb, false, true);
+    const got = await H.syncHub(hb, false, true); eq(got.added, 1, 'joining reports how many scores were added');
+    eq(H.joinProblem({ kind: 'drive' }, new Error('File not found: 1AbC')), H.DRIVE_NOT_SHARED, 'a Drive folder not shared by link is explained');
+    eq(H.joinProblem({ kind: 'url' }, new Error('HTTP 500')), 'Couldn’t join: HTTP 500');
     eq(Object.keys(hb.items).length, 1, 'only the valid item'); const sc = state.scores.get(Object.values(hb.items)[0].scoreId);
     eq(sc.title, 'Good Part'); eq(sc.composers, ['Arban']); assert(!sc.bpm || sc.bpm < 1000, 'bpm sane'); eq(typeof hb.name, 'string'); eq(hb.notes, '');
   } finally { window.fetch = real; }
@@ -2217,9 +2240,9 @@ test('Sheets are dialogs that keep keyboard focus inside (Tab wraps around); wha
     await sleep(250); assert(!document.querySelector('.sheet-wrap:not(.closing)'), 'the dialog is closed'); opener.remove(); }
   // A hub link that isn't one keeps the dialog open with the text and the reason (it used to close and lose the text)
   { const Hb = await import('../js/hubs.js'); let out = 'pending'; Hb.subscribeFlow().then(() => { out = 'done'; });
-    const box = () => document.querySelector('.sheet-wrap:not(.closing) input[placeholder^="Google Drive"]');
+    const box = () => document.querySelector('.sheet-wrap:not(.closing) input[placeholder^="A Google Drive"]');
     await until(box, 2000); const inp = box(), press = () => inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    eq(document.querySelector('.sheet .btn.primary').textContent.trim(), 'Subscribe', 'the button says what it does');
+    eq(document.querySelector('.sheet .btn.primary').textContent.trim(), 'Join', 'the button says what it does'); assert(/Paste the link you were sent/.test(document.querySelector('.sheet-wrap:not(.closing)').textContent), 'the dialog says what to paste');
     press(); await sleep(200); assert(/No link entered/.test(document.querySelector('.sheet [role=alert]').textContent), 'empty: says so');
     inp.value = 'my band folder'; press(); await sleep(200);
     assert(document.querySelector('.sheet-wrap:not(.closing)') && inp.value === 'my band folder', 'a bad link stays in the open dialog');
