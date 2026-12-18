@@ -485,7 +485,7 @@ export function folderMenu(anchor, f) {
     { label: 'Play All as Setlist', icon: 'play', fn: () => { const l = M.sortScores(M.scoresIn(f, true), 'title'); l.length && openScore(l[0].id, { list: l.map(s => s.id), listTitle: baseName(f) }); } },
     { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'folder', ref: f, title: baseName(f) }) },
     { label: 'Add Folder to Setlist…', icon: 'setlist', hint: 'stays in sync', fn: () => pickSetlist(async sl => { await M.addToSetlist(sl, [{ type: 'folder', id: f, recursive: true }]); toast('Folder linked into ' + sl.title); }) },
-    { label: 'Rename / Move…', icon: 'text', fn: async () => { const n = await promptDlg('Folder path', { value: f }); if (n && cleanPath(n) !== f) { await M.renameFolder(f, n); go({ name: 'folder', path: cleanPath(n) }, { replace: true }); } } },
+    { label: 'Rename / Move…', icon: 'text', fn: async () => { const n = await promptDlg('Folder path', { value: f, check: v => !cleanPath(v) ? (v.trim() ? 'There’s no name in that, only slashes.' : 'No folder path entered.') : cleanPath(v) !== f && isUnder(v, f) ? 'That path is inside this folder; a folder can’t move into itself.' : '' }); if (n && cleanPath(n) !== f) { await M.renameFolder(f, n); go({ name: 'folder', path: cleanPath(n) }, { replace: true }); } } },
     { label: 'Color', icon: 'sun', fn: () => menu(anchor, Object.entries(LABEL_COLORS).map(([n, c]) => ({ label: n, fn: async () => saveFolder({ ...(state.folders.get(f) || { path: f }), color: c }) }))) },
     { label: 'Organize Into Subfolders…', icon: 'folder', hint: 'by composer, genre…', fn: () => organizeFolder(f) },
     { label: 'Import Into Folder', icon: 'import', fn: () => importSheet(f) },
