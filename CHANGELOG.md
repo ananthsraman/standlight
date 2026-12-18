@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Restore From Backup: a file that isn’t a backup (a PDF picked by mistake) is said to be so straight away; it used to offer Sync, Merge or Replace (with an erase warning) and only then say “Not a Standlight backup”.
 - Backup › Restore From Backup: the file picker lets you choose .standlight backups on a computer or Android (it listed only .freescore and .zip files, so today’s backups were greyed out; iPad already showed every file).
 - Takes and Practice Spot takes: a take stopped within half a second says it wasn’t kept (it disappeared without a message).
 - Takes and Practice Spot takes: when recording can’t start, the message says why (no microphone, access not allowed, or the error), in the tuner’s words; it said permission was needed every time.
