@@ -1654,6 +1654,12 @@ test('Backups made before the rename (.freescore, freescore.json) still restore'
   const merge = [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)); assert(merge, 'restore offers Merge for an old backup'); merge.click(); await p; await sleep(300);
   eq([...state.scores.values()].filter(s => !s.deletedAt).length, n0, 'old backup merged in without duplicates'); closeSheets();
   const I = await import('../js/importer.js'); assert(I.ACCEPT_ALL.includes('.standlight'), 'picker accepts .standlight');
+  // Backup › Restore From Backup lets you pick a .standlight file (its picker listed only .freescore and .zip)
+  { const A = await import('../js/app.js'); A.go({ name: 'backup' }); await sleep(400);
+    const click = HTMLInputElement.prototype.click; let accept = null;
+    HTMLInputElement.prototype.click = function () { accept = this.accept; this.dispatchEvent(new Event('cancel')); };
+    try { [...document.querySelectorAll('.gi.click')].find(e => /Restore From Backup/.test(e.innerText))?.click(); await sleep(100); } finally { HTMLInputElement.prototype.click = click; }
+    assert(accept != null && (accept.split(',').includes('.standlight') || (U.isIOS() && accept === '')), 'Restore From Backup accepts .standlight: ' + accept); A.go({ name: 'home' }); await sleep(200); }
 });
 
 test('MIDI pedals turn pages: press not release, mapped only, guarded, learnable', async () => {
