@@ -141,19 +141,27 @@ export function btn(label, onclick, opts = {}) {
 }
 
 // ---------- Toast ----------
-export function toast(msg, ms = 2400, action, { quiet = false } = {}) {
+// key: a message that says the same kind of thing again (End of score…) replaces the one already up instead of
+// stacking another under it. Tapping a message closes it.
+export function toast(msg, ms = 2400, action, { quiet = false, key = '' } = {}) {
   // Performance mode (locked reader): no pop-ups of any kind over the music. They come back once unlocked.
   if (document.querySelector('#viewer.perform.chrome-hidden')) return;
   // The messages are read out by screen readers (a polite live region); quiet: already announced elsewhere
   let host = $('#toasts'), fresh = false;
   if (!host) { host = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(host); fresh = true; }
-  const t = h('div', { class: 'toast' }, msg);
-  if (quiet) t.setAttribute('aria-hidden', 'true');
-  if (action) t.append(h('button', { class: 'toast-act', onclick: () => { action.fn(); t.remove(); } }, action.label));
-  // Safari can miss text added in the same moment as its live region, so the first message waits a moment
-  if (fresh) setTimeout(() => host.append(t), 60); else host.append(t);
-  setTimeout(() => t.classList.add('out'), ms);
-  setTimeout(() => t.remove(), ms + 400);
+  const old = key ? [...host.children].find(x => x.dataset.key === key) : null;
+  const t = old || h('div', { class: 'toast' });
+  if (key) t.dataset.key = key;
+  (t._timers || []).forEach(clearTimeout); t.classList.remove('out');
+  t.replaceChildren(msg);
+  if (quiet) t.setAttribute('aria-hidden', 'true'); else t.removeAttribute('aria-hidden');
+  if (action) t.append(h('button', { class: 'toast-act', onclick: e => { e.stopPropagation(); action.fn(); t.remove(); } }, action.label));
+  if (!old) {
+    t.addEventListener('click', () => t.remove());
+    // Safari can miss text added in the same moment as its live region, so the first message waits a moment
+    if (fresh) setTimeout(() => host.append(t), 60); else host.append(t);
+  }
+  t._timers = [setTimeout(() => t.classList.add('out'), ms), setTimeout(() => t.remove(), ms + 400)];
 }
 
 // A new version is installed: say so once no score is open, so the message neither covers the music nor gets

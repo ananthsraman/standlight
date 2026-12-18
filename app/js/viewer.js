@@ -512,10 +512,10 @@ function neighbour(pl, dir) {
 }
 function pastEdge(dir) {
   const pl = playsThrough(V.ctx) ? V.playlist : null, to = pl && neighbour(pl, dir);
-  if (!to) { V._endTap = 0; flashEdge(dir); say(dir > 0 ? (pl ? 'End of ' + pl.title : 'End of score') : 'Start of score', 1500); return; }
+  if (!to) { V._endTap = 0; flashEdge(dir); say(dir > 0 ? (pl ? 'End of ' + pl.title : 'End of score') : 'Start of score', 1500, undefined, { key: 'edge' }); return; }
   if (V._endTap === dir) { V._endTap = 0; return dir > 0 ? nextItem() : prevItem(); }
   V._endTap = dir; flashEdge(dir);
-  say(dir > 0 ? `End of score. The next turn opens ${to.title}` : `Start of score. Turning back again opens ${to.title}`, 2500);
+  say(dir > 0 ? `End of score. The next turn opens ${to.title}` : `Start of score. Turning back again opens ${to.title}`, 2500, undefined, { key: 'edge' });
 }
 async function nextItem() {
   const pl = playsThrough(V.ctx) ? V.playlist : null; // the N key too: only a setlist or Play All has a next piece
