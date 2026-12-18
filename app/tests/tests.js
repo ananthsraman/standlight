@@ -496,6 +496,10 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   await Vw.openScore(S1.id, { list: [S1.id, S2.id], listTitle: 'Perform', browse: true }); await sleep(500);
   await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); await right(); await right();
   eq(Vw.V.score.id, S1.id, 'a score opened from a folder stays put at its end'); eq(Vw.V.page, Vw.V.range[1]);
+  // repeated turns at the end keep one message, refreshed in place; tapping it closes it
+  { const edgeToasts = () => [...document.querySelectorAll('#toasts .toast')].filter(t => /End of score/.test(t.textContent));
+    eq(edgeToasts().length, 1, 'one End of score message, not a stack'); edgeToasts()[0].click(); await sleep(50);
+    eq(edgeToasts().length, 0, 'tapping the message closes it'); eq(Vw.V.score.id, S1.id); }
   await Vw.closeViewer();
   // any other way in with a list but no Play All (search, a category, a place remembered by an older build) stays put too
   const A = await import('../js/app.js');
