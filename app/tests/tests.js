@@ -320,6 +320,14 @@ test('Setlist expands scores, bookmarks, placeholders and folders; a deleted sco
   const rows = [...document.querySelectorAll('#main .lrow')];
   assert(/Gone Piece/.test(rows[1].textContent) && /In Recently Deleted, so it is skipped when playing/.test(rows[1].textContent), 'the deleted row says why: ' + rows[1].textContent);
   assert(/2 items to play · 1 deleted/.test(document.querySelector('#main .toolbar2').textContent), 'the header counts it apart: ' + document.querySelector('#main .toolbar2').textContent);
+  // Restore from Recently Deleted says where the score went, with a way to go there
+  A.go({ name: 'trash' }); await sleep(300);
+  const trow = [...document.querySelectorAll('#main .lrow')].find(r => /Gone Piece/.test(r.textContent));
+  [...trow.querySelectorAll('button')].find(b => b.textContent.trim() === 'Restore').click(); await sleep(300);
+  const rt = [...document.querySelectorAll('#toasts .toast')].pop();
+  assert(rt && /Gone Piece” is back in Setlist Deleted Test/.test(rt.textContent), 'restore names the folder: ' + rt?.textContent);
+  rt.querySelector('.toast-act').click(); await sleep(300);
+  assert(/Setlist Deleted Test/.test(document.querySelector('.topbar, header')?.textContent || ''), 'Show opens that folder');
   A.go({ name: 'home' }); state.setlists.delete(sl2.id); await D.db.del('setlists', sl2.id);
   // New setlist: a name that is only slashes is pointed out in the dialog (it used to save a setlist with no title,
   // after which the Setlists page threw and stayed blank); one saved that way before still lets the page open
