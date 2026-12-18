@@ -292,6 +292,17 @@ test('Smart setlist rules (composer AND folder)', () => {
 test('Aliases: one score shows in several folders without copying', async () => {
   S1.aliases = ['Lessons/This Week']; await D.saveScore(S1);
   assert(M.scoresIn('Lessons/This Week').some(s => s.id === S1.id)); assert(M.scoresIn('Brass/Trumpet/Etudes').some(s => s.id === S1.id));
+  // Rename / Move: a path inside the folder itself, or only slashes, is pointed out instead of opening an empty folder
+  const L = await import('../js/library.js'); const anchor = document.body;
+  L.folderMenu(anchor, 'Brass/Trumpet'); await sleep(150);
+  [...document.querySelectorAll('.popmenu .popitem')].find(x => x.textContent.includes('Rename / Move')).click(); await sleep(250);
+  const inp = document.querySelector('.dlg input'), ok = () => [...document.querySelectorAll('.dlg button')].pop().click();
+  inp.value = 'Brass/Trumpet/Inner'; ok(); await sleep(150);
+  assert(/can’t move into itself/.test(document.querySelector('.dlg .danger-text')?.textContent || ''), 'moving a folder into itself is pointed out');
+  inp.value = ' / '; ok(); await sleep(150);
+  assert(/only slashes/.test(document.querySelector('.dlg .danger-text')?.textContent || ''), 'slashes-only path is pointed out');
+  [...document.querySelectorAll('.dlg button')].find(b => b.textContent === 'Cancel').click(); await sleep(200);
+  assert(M.scoresIn('Brass/Trumpet/Etudes').some(s => s.id === S1.id) && !document.querySelector('.dlg'), 'nothing moved');
 });
 test('Setlist expands scores, bookmarks, placeholders and folders; a deleted score is skipped and says so', async () => {
   const b = { id: D.uid('b_'), scoreId: S1.id, title: 'Study 1 — B section', start: 2, end: 3, createdAt: Date.now() }; await D.saveBookmark(b);
