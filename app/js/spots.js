@@ -142,7 +142,7 @@ export async function openSpot(sc, sp) {
   const takesRow = () => {
     const ts = sp.takes || [], latest = ts[ts.length - 1];
     const recBtn = btn(TK.rec ? `■ Stop · ${Math.round((Date.now() - TK.start) / 1000)}s` : '● Record take', async () => {
-      if (TK.rec) { clearInterval(recTimer); const { blob, dur } = await stopTake(); if (dur >= 0.5) await saveTake(sc, sp, blob, dur); draw(); return; }
+      if (TK.rec) { clearInterval(recTimer); const { blob, dur } = await stopTake(); if (dur >= 0.5) await saveTake(sc, sp, blob, dur); else toast('That take was under half a second, so it wasn’t kept.'); draw(); return; }
       stopPlayback();
       try { await startTake(); } catch (e) { (await import('./tools.js')).setAudioSession('playback'); return toast(micProblem(e), 6000); }
       recTimer = setInterval(() => { if (!TK.rec || !body.isConnected) return clearInterval(recTimer); draw(); }, 1000); draw();
