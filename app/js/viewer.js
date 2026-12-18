@@ -18,7 +18,7 @@ export async function openScore(id, ctx = {}) {
   if (V.open) await closeViewer(true);
   ensurePages(score);
   // Performance mode: only for setlists/lists, only when the user asked for it
-  const perform = !!((ctx.setlist || (ctx.list && ctx.list.length > 1)) && (ctx.perform || state.settings.performanceMode));
+  const perform = !!(playsThrough(ctx) && (ctx.perform || state.settings.performanceMode));
   Object.assign(V, {
     open: true, score, ctx, page: 0, half: 0, zoom: 1, panX: 0, panY: 0, scrollY: 0,
     sizes: new Map(), anns: new Map(), chrome: !state.settings.stageLock && !perform, perform, stageUnlocked: false, annotating: false, token: 0, linkReturn: null,
@@ -240,7 +240,7 @@ function rememberReader() {
   if (!V.open || !V.score) return;
   rememberPlace({ reader: { scoreId: V.score.id, page: V.page, half: V.half || 0, bookmark: V.ctx?.bookmark || null,
     setlist: V.playlist?.setlistId || null, index: V.playlist?.setlistId ? V.playlist.index : null,
-    list: !V.playlist?.setlistId && V.ctx?.list ? V.ctx.list : null, listTitle: V.ctx?.listTitle || null, browse: !!V.ctx?.browse, perform: !!V.perform } });
+    list: !V.playlist?.setlistId && V.ctx?.list ? V.ctx.list : null, listTitle: V.ctx?.listTitle || null, browse: !!V.ctx?.browse, playAll: !!V.ctx?.playAll, perform: !!V.perform } });
 }
 
 // The first line of the next page, shown in a strip under the current one. It isn't a page slot, so taps,
@@ -500,23 +500,25 @@ function maybeAdvanceAtEnd() {
     pastEdge(1);
   } else V._endTap = 0;
 }
-// Turning past the last (or first) page. A score opened by tapping it in the library, a folder or Home stays put:
-// the folder is only there for the position menu. In a setlist or Play All, the first turn past the edge names what
-// comes next and only a second turn opens it, so a stray turn at the end doesn't land in another piece.
+// Turning past the last (or first) page stays in the score, wherever it was opened from (library, folder, Home,
+// search, a category, a reopened place, a link…): a list that came along is only there for the position menu.
+// Only a setlist or Play All plays through, and there the first turn past the edge names what comes next and only a
+// second turn opens it, so a stray turn at the end doesn't land in another piece.
+export function playsThrough(ctx) { return !!(ctx && (ctx.setlist || (ctx.playAll && ctx.list && ctx.list.length > 1))); }
 function neighbour(pl, dir) {
   let i = pl.index + dir;
   while (i >= 0 && i < pl.items.length && pl.items[i].kind === 'placeholder') i += dir;
   return i >= 0 && i < pl.items.length ? pl.items[i] : null;
 }
 function pastEdge(dir) {
-  const pl = V.ctx?.browse ? null : V.playlist, to = pl && neighbour(pl, dir);
+  const pl = playsThrough(V.ctx) ? V.playlist : null, to = pl && neighbour(pl, dir);
   if (!to) { V._endTap = 0; flashEdge(dir); say(dir > 0 ? (pl ? 'End of ' + pl.title : 'End of score') : 'Start of score', 1500); return; }
   if (V._endTap === dir) { V._endTap = 0; return dir > 0 ? nextItem() : prevItem(); }
   V._endTap = dir; flashEdge(dir);
   say(dir > 0 ? `End of score. The next turn opens ${to.title}` : `Start of score. Turning back again opens ${to.title}`, 2500);
 }
 async function nextItem() {
-  const pl = V.playlist;
+  const pl = playsThrough(V.ctx) ? V.playlist : null; // the N key too: only a setlist or Play All has a next piece
   if (!pl) { flashEdge(1); return; }
   let i = pl.index + 1;
   while (i < pl.items.length && pl.items[i].kind === 'placeholder') { say('Next: ' + pl.items[i].title, 3000); i++; }
@@ -528,7 +530,7 @@ async function nextItem() {
   say(`${i + 1}/${pl.items.length} · ${it.title}`, 1500);
 }
 async function prevItem() {
-  const pl = V.playlist;
+  const pl = playsThrough(V.ctx) ? V.playlist : null;
   if (!pl || pl.index <= 0) { flashEdge(-1); return; }
   let i = pl.index - 1;
   while (i > 0 && pl.items[i].kind === 'placeholder') i--;
@@ -1193,7 +1195,7 @@ export function displayOptions() {
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Tap zones'), seg('tapZones', [['sides', 'Left / right'], ['thirds', 'Left / right+bottom']])),
       h('div', { class: 'gi' }, h('div', { class: 'grow' }, 'Animation'), seg('turnAnimation', [['none', 'None'], ['fade', 'Fade'], ['slide', 'Slide']])),
       tog('keepAwake', 'Keep screen awake'),
-      V.playlist ? swRow('Performance mode', 'For this setlist: Stage Lock, screen kept awake, no messages or practice overlays, and the next piece shown on the last page.',
+      V.playlist && playsThrough(V.ctx) ? swRow('Performance mode', 'For this setlist: Stage Lock, screen kept awake, no messages or practice overlays, and the next piece shown on the last page.',
         { class: 'switch', checked: !!V.perform, onchange: async e => { V.perform = e.target.checked; V.ctx.perform = V.perform; V.stageUnlocked = false; await setSetting('performanceMode', V.perform); if (V.perform) { wakeLock(true); import('./util.js').then(u => u.closeTopSheet()); setChrome(false); } show(); } }) : null,
       swRow('Stage lock', 'For performances: taps, swipes and pedals still turn pages, but menus, markings, zoom and accidental closing are locked. Press and hold the page to unlock.',
         { class: 'switch', checked: !!s.stageLock, onchange: async e => { await setSetting('stageLock', e.target.checked); V.stageUnlocked = false; if (e.target.checked) { import('./util.js').then(u => u.closeTopSheet()); setChrome(false); toast('Stage lock on — press and hold to unlock', 2500); } } })),

@@ -426,7 +426,7 @@ function renderFolder(content, top, r) {
     sls.length ? [h('div', { class: 'section-h' }, 'Setlists'), h('div', { class: 'list' }, sls.map(setlistRow))] : null,
     h('div', { class: 'section-h' }, deep ? `All scores in ${path || 'Files'} (incl. subfolders)` : 'Scores', h('span', { class: 'grow' }),
       total.length > here.length || deep ? btn(deep ? 'Only this folder' : `Include subfolders (${total.length})`, () => go({ ...r, deep: !deep }, { replace: true }), { class: 'sm' }) : null,
-      shown.length ? btn('Play All', () => openScore(M.sortScores(shown, state.settings.librarySort)[0].id, { list: M.sortScores(shown, state.settings.librarySort).map(s => s.id), listTitle: baseName(path) || 'Files' }), { icon: 'play', class: 'sm primary' }) : null),
+      shown.length ? btn('Play All', () => openScore(M.sortScores(shown, state.settings.librarySort)[0].id, { list: M.sortScores(shown, state.settings.librarySort).map(s => s.id), listTitle: baseName(path) || 'Files', playAll: true }), { icon: 'play', class: 'sm primary' }) : null),
     shown.length ? h('div', { class: 'toolbar2' }, h('span', { class: 'grow' }), collectionControls()) : null,
     collection(shown, { folder: path, listTitle: baseName(path), showPath: deep }) || (!subs.length ? empty('folder', 'Empty folder', 'Import files here, or drag scores onto this folder in the sidebar.', btn('Import Here', () => importSheet(path), { class: 'primary' })) : null),
     bms.length ? [h('div', { class: 'section-h' }, 'Bookmarks in this folder'), bookmarkList(bms)] : null);
@@ -482,7 +482,7 @@ export function organizeFolder(f) {
 export function folderMenu(anchor, f) {
   menu(anchor, [
     { label: 'Open', icon: 'folder', fn: () => go({ name: 'folder', path: f }) },
-    { label: 'Play All as Setlist', icon: 'play', fn: () => { const l = M.sortScores(M.scoresIn(f, true), 'title'); l.length && openScore(l[0].id, { list: l.map(s => s.id), listTitle: baseName(f) }); } },
+    { label: 'Play All as Setlist', icon: 'play', fn: () => { const l = M.sortScores(M.scoresIn(f, true), 'title'); l.length && openScore(l[0].id, { list: l.map(s => s.id), listTitle: baseName(f), playAll: true }); } },
     { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'folder', ref: f, title: baseName(f) }) },
     { label: 'Add Folder to Setlist…', icon: 'setlist', hint: 'stays in sync', fn: () => pickSetlist(async sl => { await M.addToSetlist(sl, [{ type: 'folder', id: f, recursive: true }]); toast('Folder linked into ' + sl.title); }) },
     { label: 'Rename / Move…', icon: 'text', fn: async () => { const n = await promptDlg('Folder path', { value: f, check: v => !cleanPath(v) ? (v.trim() ? 'There’s no name in that, only slashes.' : 'No folder path entered.') : cleanPath(v) !== f && isUnder(v, f) ? 'That path is inside this folder; a folder can’t move into itself.' : '' }); if (n && cleanPath(n) !== f) { await M.renameFolder(f, n); go({ name: 'folder', path: cleanPath(n) }, { replace: true }); } } },

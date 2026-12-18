@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Turning past the last page now stays in the score wherever it was opened from. Only a setlist or Play All moves on to the next piece (after a second turn). Before, a score reopened when the app started, from a place saved by an earlier version, still went on to an unrelated score. The N and P (next and previous piece) keys work only in setlists and Play All too, and so does Performance mode.
 - Folder › Rename / Move: a path inside the folder itself (like Demo/Etudes/Inner for Demo/Etudes) is now pointed out in the dialog. Before, nothing moved, but an empty folder opened at that path, so the scores looked gone. A path that is only slashes is pointed out too.
 - Importing a table of contents (CSV) into Bookmarks no longer saves rows with pages the score doesn't have, or with the last page before the first. A message now says how many bookmarks were added and how many rows were left out. Before, nothing was said.
 - Bookmark editor: a page past the end of the score, or a last page before the first, is now pointed out in the dialog. Before, it was quietly changed (pages 10 to 4 on a 6-page score saved as page 6 only).
