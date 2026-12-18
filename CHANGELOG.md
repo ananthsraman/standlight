@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Takes and Practice Spot takes: when recording can’t start, the message says why (no microphone, access not allowed, or the error), in the tuner’s words; it said permission was needed every time.
 - Takes: after deleting an earlier take, the next take gets a new number instead of repeating the name of one that’s still there (deleting take 1 of 2 made the next one another “take 2”).
 - Takes: the “What are you recording?” list shows each section’s pages in the score’s printed page numbers, as the Bookmarks menu does (it used PDF page numbers).
 - Recently Deleted › Restore now says where the score went back to ("… is back in Brass / Trumpet") and offers Show to open that folder. Before, it said only "Restored".
