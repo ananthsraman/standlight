@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- Bookmark editor: a page past the end of the score, or a last page before the first, is now pointed out in the dialog. Before, it was quietly changed (pages 10 to 4 on a 6-page score saved as page 6 only).
 - Score Info: a printed first page of 0 is kept (it was saved as 1), and a decimal rounds to a whole page number instead of numbering pages 2.5, 3.5, …
 - New Setlist no longer accepts a name that is only slashes (like "/"), which saved a setlist with no title. After that the Setlists page wouldn't open. The dialog now says there's no name in it, and the Setlists page opens even if such a setlist was saved before.
 - On a score whose printed numbering doesn't start at 1, the reader's Bookmarks menu (table of contents entries) and Manage Bookmarks now show printed page numbers, like the bookmark entries and Go to (they showed PDF page numbers).

@@ -1054,13 +1054,20 @@ export function editBookmark(b) {
   const s2 = h('input', { type: 'number', value: b.end, min: 1, max: sc.pages.length });
   const comp = h('input', { type: 'text', value: (b.composers || []).join(', '), placeholder: 'optional' });
   const bpm = h('input', { type: 'number', value: b.bpm || '', placeholder: 'optional' });
+  // Pages outside the score, or a last page before the first, are pointed out rather than quietly changed
+  const pageNote = h('div', { class: 'small danger-text bm-page-note', hidden: true });
   const sh = sheet(b._new ? 'New Bookmark' : 'Edit Bookmark', h('div', { class: 'dlg' },
     h('label', { class: 'field' }, 'Title', t),
     h('div', { class: 'row gap' }, h('label', { class: 'field grow' }, 'First page (PDF page #)', s1), h('label', { class: 'field grow' }, 'Last page', s2)),
+    pageNote,
     h('div', { class: 'row gap' }, h('label', { class: 'field grow' }, 'Composer', comp), h('label', { class: 'field grow' }, 'Tempo (BPM)', bpm)),
     h('div', { class: 'row gap' }, h('span', { class: 'small muted' }, 'Color'), ...Object.entries(LABEL_COLORS).map(([n, c]) => h('button', { class: 'swatch' + (b.color === c ? ' on' : ''), style: { background: c }, onclick: e => { b.color = c; $$('.swatch', sh.body).forEach(x => x.classList.remove('on')); e.target.classList.add('on'); } })))),
     { right: btn('Save', async () => {
-      const st = clamp(+s1.value || 1, 1, sc.pages.length), en = clamp(+s2.value || st, st, sc.pages.length);
+      const n = sc.pages.length, st = s1.value.trim() === '' ? 1 : +s1.value, en = s2.value.trim() === '' ? st : +s2.value;
+      const ok = v => Number.isInteger(v) && v >= 1 && v <= n;
+      const problem = !ok(st) || !ok(en) ? `This score has ${n === 1 ? '1 page' : n + ' pages'}, numbered 1–${n} here.` : en < st ? 'The last page comes before the first.' : '';
+      pageNote.textContent = problem; pageNote.hidden = !problem;
+      if (problem) return;
       Object.assign(b, { title: t.value.trim() || `${sc.title} pp.${st}–${en}`, start: st, end: en, composers: comp.value.split(',').map(x => x.trim()).filter(Boolean), bpm: +bpm.value || 0 });
       delete b._new; await saveBookmark(b); sh.close();
       if (V.open) { V.bottomBar._built = false; updateBottom(); }
