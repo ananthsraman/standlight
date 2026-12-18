@@ -285,7 +285,7 @@ export async function restorePlace(place) {
   if (r.bookmark && state.bookmarks.get(r.bookmark)) ctx.bookmark = r.bookmark;
   const sl = r.setlist && state.setlists.get(r.setlist);
   if (sl) { ctx.setlist = sl.id; ctx.index = r.index || 0; if (r.perform) ctx.perform = true; }
-  else if (r.list?.length) { ctx.list = r.list.filter(id => state.scores.get(id) && !state.scores.get(id).deletedAt); ctx.listTitle = r.listTitle; ctx.browse = !!r.browse; }
+  else if (r.list?.length) { ctx.list = r.list.filter(id => state.scores.get(id) && !state.scores.get(id).deletedAt); ctx.listTitle = r.listTitle; ctx.browse = !!r.browse; ctx.playAll = !!r.playAll; }
   const V = await import('./viewer.js');
   await V.openScore(sc.id, ctx);
   if (r.half && V.V.open && V.V.mode === 'half') { V.V.half = 1; await V.show(); }

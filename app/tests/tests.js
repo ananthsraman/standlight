@@ -380,7 +380,7 @@ test('Every documented reader shortcut does what the user guide says', async () 
   const other = [...state.scores.values()].find(s => s.id !== S1.id && !s.deletedAt && s.pageCount >= 1);
   const saved = { scrollMode: state.settings.scrollMode, halfPage: state.settings.halfPage, stageLock: state.settings.stageLock };
   await D.setSetting('scrollMode', false); await D.setSetting('halfPage', false); await D.setSetting('stageLock', false);
-  await Vw.openScore(S1.id, { page: 0, list: [S1.id, other.id] }); await sleep(500);
+  await Vw.openScore(S1.id, { page: 0, list: [S1.id, other.id], playAll: true }); await sleep(500);
   const sheetHas = txt => [...document.querySelectorAll('.sheet-wrap')].some(e => e.innerText.includes(txt));
   try {
     key('End'); await until(() => { try { eq(Vw.V.page, S1.pageCount - 1, 'End: last page'); return true; } catch { return false; } }); eq(Vw.V.page, S1.pageCount - 1, 'End: last page');
@@ -496,6 +496,19 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   await Vw.openScore(S1.id, { list: [S1.id, S2.id], listTitle: 'Perform', browse: true }); await sleep(500);
   await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); await right(); await right();
   eq(Vw.V.score.id, S1.id, 'a score opened from a folder stays put at its end'); eq(Vw.V.page, Vw.V.range[1]);
+  await Vw.closeViewer();
+  // any other way in with a list but no Play All (search, a category, a place remembered by an older build) stays put too
+  const A = await import('../js/app.js');
+  await A.restorePlace({ reader: { scoreId: S1.id, page: 0, list: [S1.id, S2.id], listTitle: 'Files' } }); await sleep(500);
+  await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); await right(); await right();
+  eq(Vw.V.score.id, S1.id, 'a reopened score with a list but no Play All stays put at its end');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })); await sleep(700);
+  eq(Vw.V.score.id, S1.id, 'the N (next piece) key doesn’t follow the folder either');
+  await Vw.closeViewer();
+  // Play All plays through: a second turn past the end opens the next score
+  await Vw.openScore(S1.id, { list: [S1.id, S2.id], listTitle: 'Perform', playAll: true }); await sleep(500);
+  await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); eq(Vw.V.score.id, S1.id, 'Play All: one turn past the end stays');
+  await right(); eq(Vw.V.score.id, S2.id, 'Play All: a second turn opens the next score');
   await Vw.closeViewer();
   // Play All: a related part that isn't in the list keeps the list position (it went back to the first item)
   await Vw.openScore(S2.id, { list: [S1.id, S2.id], listTitle: 'Perform' }); await sleep(500); eq(Vw.V.playlist.index, 1);
