@@ -558,6 +558,12 @@ test('Rehearsal marks: tap letters, then "Go to letter C" (out of a bookmark too
   await Vw.closeViewer(); await D.setSetting('twoUp', 'auto'); sc.pageOffset = 0; await D.saveScore(sc);
 });
 test('Bookmark with its own tempo sets the metronome', async () => {
+  // table-of-contents import: rows the score can't hold are left out and counted (they were saved as they were)
+  { const csv = [['title', 'start', 'end'], ['Allegro', '1', '2'], ['Adagio', '3', ''], ['Coda', '9', '10'], ['Rondo', '4', '3'], ['', '', '']];
+    const { rows, left } = Vw.tocRows(csv, 4);
+    eq(rows.map(r => [r.title, r.start, r.end]), [['Allegro', 1, 2], ['Adagio', 3, 3]], 'usable rows kept'); eq(left, 2, 'past the end and backwards rows left out');
+    eq(Vw.tocMessage(2, 2, 4), 'Added 2 bookmarks. 2 rows were left out: their pages aren’t in this score’s 1–4, or the last page comes before the first.');
+    eq(Vw.tocMessage(0, 0, 4), 'No rows with a page number in that file.'); }
   const b = { id: D.uid('b_'), scoreId: S1.id, title: 'Slow section', start: 3, end: 4, bpm: 66, createdAt: Date.now() }; await D.saveBookmark(b);
   S1.bpm = 112; await D.saveScore(S1);
   const T = await import('../js/tools.js'); await Vw.openScore(S1.id, { bookmark: b.id }); await sleep(600);
