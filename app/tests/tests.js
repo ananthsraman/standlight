@@ -1853,6 +1853,10 @@ test('Takes works by keyboard: focus starts in the panel and stays on Record/Sto
     rec().click(); await sleep(500);
     eq((state.scores.get(S1.id).audio || []).length, before + 1, 'the take was saved');
     eq(document.activeElement?.dataset.fk, 'rec', 'focus stays on Record after stopping');
+    // a take stopped within half a second isn't kept, and Takes says so (it vanished without a word)
+    rec().click(); await sleep(150); rec().click(); await sleep(300);
+    eq((state.scores.get(S1.id).audio || []).length, before + 1, 'the very short take was not kept');
+    assert([...document.querySelectorAll('.toast')].some(t => t.textContent === Tk.SHORT), 'Takes says the short take was not kept');
     // no microphone: Record says that (it said permission was needed for every failure)
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('none', 'NotFoundError'); };
     rec().click(); await sleep(300);

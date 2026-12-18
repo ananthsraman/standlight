@@ -57,6 +57,7 @@ export function pageAt(t, sec) {
 }
 
 // ---------- Recording and playback ----------
+export const SHORT = 'That take was under half a second, so it wasn’t kept.';
 const R = { rec: null, stream: null, chunks: [], start: 0, pages: [], onPage: null, player: null, playing: null, follow: true };
 const label = t => [t.bpm ? `${t.bpm} BPM` : null, fmtDur(t.dur || 0), fmtAgo(t.at)].filter(Boolean).join(' · ');
 const mic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
@@ -115,7 +116,7 @@ export async function openTakes(sc) {
       sections.map(s => h('option', { value: s.id, selected: s.id === chosen.id }, s.id === WHOLE ? 'Whole piece' : `${s.title} (p. ${s.start + off}${s.end > s.start ? '–' + (s.end + off) : ''})`)));
     const recLabel = () => R.rec ? `■ Stop · ${fmtDur((performance.now() - R.start) / 1000)}` : '● Record';
     const recBtn = btn(recLabel(), async () => {
-      if (R.rec) { clearInterval(timer); const r = await stopRec(); if (r.dur >= 0.5) { const t = await saveTake(sc, { ...r, section: chosen, bpm: T.isMetronomeRunning() ? T.metronomeBpm() : null }); toast(`Saved ${t.name}`); } draw(); return; }
+      if (R.rec) { clearInterval(timer); const r = await stopRec(); if (r.dur >= 0.5) { const t = await saveTake(sc, { ...r, section: chosen, bpm: T.isMetronomeRunning() ? T.metronomeBpm() : null }); toast(`Saved ${t.name}`); } else toast(SHORT); draw(); return; }
       stopPlayback();
       try { await startRec(chosen); } catch (e) { T.setAudioSession('playback'); return toast(micProblem(e), 6000); }
       timer = setInterval(() => { if (!R.rec || !body.isConnected) return clearInterval(timer); const s = body.querySelector('[data-fk="rec"] span'); if (s) s.textContent = recLabel(); }, 1000); draw();
