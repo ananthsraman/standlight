@@ -28,7 +28,8 @@ export function grouped(sc) {
   return out;
 }
 export async function saveTake(sc, { blob, dur, section, pages = [], bpm = null }) {
-  const n = takesFor(sc, section.id).length + 1;
+  // after the last take number used in this section, so deleting take 1 of 2 doesn't make another 'take 2'
+  const ts = takesFor(sc, section.id), n = Math.max(ts.length, ...ts.map(t => +(/· take (\d+)$/.exec(t.name || '')?.[1] || 0))) + 1;
   const name = `${section.title} · take ${n}`;
   const fileId = await putFile(blob, name);
   const t = { id: uid('a'), fileId, name, kind: 'recording', dur: Math.round(dur * 10) / 10, at: Date.now(), section: { id: section.id, title: section.title }, pages, bpm };

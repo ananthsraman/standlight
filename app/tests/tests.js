@@ -1725,6 +1725,10 @@ test('Takes: record the whole piece or a section, pages follow, star the best, c
     D.state.bookmarks.delete(mv.id); eq(K.grouped(sc).find(g => g.section.id === mv.id)?.takes.length, 2, 'takes survive a deleted bookmark');
     const n = sc.audio.length; await K.deleteTake(sc, a2); eq(sc.audio.length, n - 1);
     assert(panel.innerText.includes('II. Andante'), 'panel lists the section'); assert(D.scoreFileIds(sc).includes(a1.fileId), 'takes are in backups');
+    // take names follow the highest number used, so deleting an earlier take doesn't repeat a name
+    const sec = { id: mv.id, title: 'II. Andante' }, b = new Blob(['x'], { type: 'audio/mp4' });
+    const a3 = await K.saveTake(sc, { blob: b, dur: 1, section: sec }); eq(a3.name, 'II. Andante · take 2');
+    await K.deleteTake(sc, a1); eq((await K.saveTake(sc, { blob: b, dur: 1, section: sec })).name, 'II. Andante · take 3', 'take 1 deleted: the next take is 3, not a second take 2');
   } finally {
     navigator.mediaDevices.getUserMedia = realGUM; osc.stop(); ctx.close();
     (await import('../js/tools.js')).closePanel('takes'); await Vw.closeViewer(); await D.setSetting('twoUp', D.DEFAULT_SETTINGS.twoUp);
