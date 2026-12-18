@@ -255,10 +255,13 @@ export async function restoreBackup(file) {
     for (const s of manifest.settings || []) if (mode === 'replace' || !['pins', 'presets', 'customStamps'].includes(s.key) || !state.settings[s.key]?.length) await db.put('settings', s);
     for (const m of [state.scores, state.bookmarks, state.setlists, state.folders, state.hubs, state.goals]) m.clear();
     await loadState();
-    ui.done(pkg ? `Added ${manifest.scores.length === 1 ? '1 score' : manifest.scores.length + ' scores'}` : `Restored ${manifest.scores.length} scores, ${manifest.setlists.length} setlists`);
+    ui.done(restoredMessage(manifest, pkg));
     notify('all');
   } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Restore failed', null, { failed: true }); }
 }
+const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** What a finished restore says: 'Added 1 score' for a package; 'Restored 7 scores, 1 setlist' for a backup. */
+export const restoredMessage = (m, pkg) => pkg ? `Added ${count((m.scores || []).length, 'score')}` : `Restored ${count((m.scores || []).length, 'score')}, ${count((m.setlists || []).length, 'setlist')}`;
 function concat(parts) { const n = parts.reduce((a, p) => a + p.length, 0); const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
 
 // ---------- Automatic metadata snapshots (protects against accidental edits/deletes) ----------

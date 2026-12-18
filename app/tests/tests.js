@@ -1654,6 +1654,8 @@ test('Backups made before the rename (.freescore, freescore.json) still restore'
   const merge = [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)); assert(merge, 'restore offers Merge for an old backup'); merge.click(); await p; await sleep(300);
   eq([...state.scores.values()].filter(s => !s.deletedAt).length, n0, 'old backup merged in without duplicates'); closeSheets();
   const I = await import('../js/importer.js'); assert(I.ACCEPT_ALL.includes('.standlight'), 'picker accepts .standlight');
+  eq(B.restoredMessage({ scores: [1, 2, 3, 4, 5, 6, 7], setlists: [1] }), 'Restored 7 scores, 1 setlist', 'one setlist, not 1 setlists');
+  eq(B.restoredMessage({ scores: [1], setlists: [] }), 'Restored 1 score, 0 setlists'); eq(B.restoredMessage({ scores: [1] }, true), 'Added 1 score');
   // a file that isn't a backup says so straight away, with no Sync / Merge / Replace choice first
   { const nS = document.querySelectorAll('.sheet-wrap').length;
     await B.restoreBackup(new File([new TextEncoder().encode('%PDF-1.4\nnot a backup\n')], 'Minuet.pdf', { type: 'application/pdf' })); await sleep(100);
