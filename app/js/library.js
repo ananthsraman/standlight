@@ -797,7 +797,7 @@ function renderTrash(content, top) {
     items.length ? h('div', { class: 'list' }, items.map(s => h('div', { class: 'lrow' },
       s.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
       h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, `Deleted ${fmtAgo(s.deletedAt)} · from ${s.path || 'Files'}`)),
-      btn('Restore', async () => { s.deletedAt = 0; await saveScore(s); toast('Restored'); }, { class: 'sm' }),
+      btn('Restore', async () => { s.deletedAt = 0; await saveScore(s); const p = cleanPath(s.path); toast(`“${s.title}” is back in ${p ? p.split('/').join(' / ') : 'Files'}`, 5000, { label: 'Show', fn: () => go({ name: 'folder', path: p }) }); }, { class: 'sm' }),
       btn('Delete', async () => { if (await confirmDlg(`Permanently delete “${s.title}”?`, { ok: 'Delete Forever', danger: true })) await purgeScore(s); }, { class: 'sm danger' })))) : empty('trash', 'Nothing here', ''));
   // auto-purge after 30 days
   for (const s of items) if (Date.now() - s.deletedAt > 30 * 864e5) purgeScore(s);
