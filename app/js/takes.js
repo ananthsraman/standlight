@@ -108,10 +108,10 @@ export async function openTakes(sc) {
   let chosen = sectionAt(sc, V.V.open && V.V.score?.id === sc.id ? V.V.page : 0), timer = 0;
   const draw = () => {
     if (!body.isConnected && body.childElementCount) { stopPlayback(); return; }
-    const sections = sectionsFor(sc);
+    const sections = sectionsFor(sc), off = sc.pageOffset || 0; // printed page numbers, as the reader's menus show them
     if (!sections.some(s => s.id === chosen.id)) chosen = sections[0];
     const pick = h('select', { 'data-fk': 'pick', 'aria-label': 'What to record', disabled: !!R.rec, onchange: e => { chosen = sections.find(s => s.id === e.target.value); draw(); } },
-      sections.map(s => h('option', { value: s.id, selected: s.id === chosen.id }, s.id === WHOLE ? 'Whole piece' : `${s.title} (p. ${s.start}${s.end > s.start ? '–' + s.end : ''})`)));
+      sections.map(s => h('option', { value: s.id, selected: s.id === chosen.id }, s.id === WHOLE ? 'Whole piece' : `${s.title} (p. ${s.start + off}${s.end > s.start ? '–' + (s.end + off) : ''})`)));
     const recLabel = () => R.rec ? `■ Stop · ${fmtDur((performance.now() - R.start) / 1000)}` : '● Record';
     const recBtn = btn(recLabel(), async () => {
       if (R.rec) { clearInterval(timer); const r = await stopRec(); if (r.dur >= 0.5) { const t = await saveTake(sc, { ...r, section: chosen, bpm: T.isMetronomeRunning() ? T.metronomeBpm() : null }); toast(`Saved ${t.name}`); } draw(); return; }
