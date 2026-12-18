@@ -182,6 +182,12 @@ export async function peekManifest(file) {
   await readZipStreaming(file, (name, parts) => { if (name === MANIFEST || name === LEGACY.manifest) { try { m = JSON.parse(new TextDecoder().decode(concat(parts))); } catch { } } return 'stop'; });
   return m && [BACKUP_FORMAT, LEGACY.format].includes(m.format) ? m : null;
 }
+// The same, looking through the whole file: a backup someone unzipped and zipped again may not have the manifest first
+async function scanManifest(file) {
+  let m = null;
+  await readZipStreaming(file, (name, parts) => { if (name === MANIFEST || name === LEGACY.manifest) { try { m = JSON.parse(new TextDecoder().decode(concat(parts))); } catch { } return 'stop'; } });
+  return m && [BACKUP_FORMAT, LEGACY.format].includes(m.format) ? m : null;
+}
 // Some scores someone sent (Send Folder, a setlist or score package) rather than a whole library: no settings and no deletion records
 export const isPackage = m => !!m && (m.kind === 'package' || (!(m.settings || []).length && !Object.keys(m.tombstones || {}).length && !(m.folders || []).length));
 export async function restoreBackup(file) {
@@ -195,7 +201,9 @@ export async function restoreBackup(file) {
     }
   }
   // A package goes into the library as a copy: no Sync / Replace choice, which only make sense for a whole library
-  const peek = await peekManifest(file).catch(() => null);
+  // A file that isn't a backup (a PDF picked by mistake) is said to be so before any Sync / Merge / Replace choice
+  const peek = await peekManifest(file).catch(() => null) || await scanManifest(file).catch(() => null);
+  if (!peek) return toast(`“${file.name}” isn’t a Standlight backup, so nothing was restored from it.`, 6000);
   const pkg = isPackage(peek);
   const mode = pkg ? await new Promise(res => {
     const n = (peek.scores || []).length;

@@ -1654,6 +1654,16 @@ test('Backups made before the rename (.freescore, freescore.json) still restore'
   const merge = [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)); assert(merge, 'restore offers Merge for an old backup'); merge.click(); await p; await sleep(300);
   eq([...state.scores.values()].filter(s => !s.deletedAt).length, n0, 'old backup merged in without duplicates'); closeSheets();
   const I = await import('../js/importer.js'); assert(I.ACCEPT_ALL.includes('.standlight'), 'picker accepts .standlight');
+  // a file that isn't a backup says so straight away, with no Sync / Merge / Replace choice first
+  { const nS = document.querySelectorAll('.sheet-wrap').length;
+    await B.restoreBackup(new File([new TextEncoder().encode('%PDF-1.4\nnot a backup\n')], 'Minuet.pdf', { type: 'application/pdf' })); await sleep(100);
+    eq(document.querySelectorAll('.sheet-wrap').length, nS, 'no restore choices for a file that is not a backup');
+    assert([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('“Minuet.pdf” isn’t a Standlight backup')), 'says it is not a backup'); }
+  // a backup zipped again with its files first still restores (the manifest is looked for in the whole file)
+  { const z2 = { 'files/x': new Uint8Array([1]), 'standlight.json': window.fflate.strToU8(JSON.stringify({ ...man, format: 'standlight-backup' })) };
+    const p2 = B.restoreBackup(new File([window.fflate.zipSync(z2)], 'Rezipped.standlight')); await sleep(600);
+    assert([...document.querySelectorAll('.sheet .gi.click')].some(e => /^Merge/.test(e.innerText)) || /Add to Library/.test(document.querySelector('.sheet')?.innerText || ''), 'a re-zipped backup is still offered for restore');
+    closeSheets(); await p2; }
   // Backup › Restore From Backup lets you pick a .standlight file (its picker listed only .freescore and .zip)
   { const A = await import('../js/app.js'); A.go({ name: 'backup' }); await sleep(400);
     const click = HTMLInputElement.prototype.click; let accept = null;
