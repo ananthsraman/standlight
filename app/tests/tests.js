@@ -543,6 +543,18 @@ test('Rehearsal marks: tap letters, then "Go to letter C" (out of a bookmark too
     assert(subs.includes('pages 5–6'), 'Manage Bookmarks uses printed numbers: ' + JSON.stringify(subs));
     [...document.querySelectorAll('.sheet button')].find(x => /^(Done|Close)$/.test(x.textContent.trim()) || x.getAttribute('aria-label') === 'Close')?.click(); await sleep(250);
   } finally { sc.outline = outline0; }
+  // the bookmark editor points out pages it can't use instead of quietly changing them
+  { const nb = { id: D.uid('b_'), scoreId: sc.id, title: 'Range check', start: 3, end: 3, path: '', createdAt: Date.now(), _new: true };
+    Vw.editBookmark(nb); await sleep(250);
+    const [p1, p2] = [...document.querySelectorAll('.sheet input[type=number]')]; const save = () => [...document.querySelectorAll('.sheet button')].find(x => x.textContent === 'Save').click();
+    const note = () => document.querySelector('.sheet .bm-page-note');
+    p2.value = '2'; save(); await sleep(150);
+    assert(!note().hidden && /comes before the first/.test(note().textContent) && !state.bookmarks.has(nb.id), 'last page before the first is pointed out, nothing saved');
+    p2.value = '9'; save(); await sleep(150);
+    assert(/has 4 pages/.test(note().textContent) && !state.bookmarks.has(nb.id), 'a page past the end is pointed out: ' + note().textContent);
+    p2.value = '4'; save(); await sleep(250);
+    eq([state.bookmarks.get(nb.id)?.start, state.bookmarks.get(nb.id)?.end], [3, 4], 'a usable range saves');
+    state.bookmarks.delete(nb.id); await D.db.del('bookmarks', nb.id); D.notify('bookmarks'); }
   await Vw.closeViewer(); await D.setSetting('twoUp', 'auto'); sc.pageOffset = 0; await D.saveScore(sc);
 });
 test('Bookmark with its own tempo sets the metronome', async () => {
