@@ -1853,6 +1853,11 @@ test('Takes works by keyboard: focus starts in the panel and stays on Record/Sto
     rec().click(); await sleep(500);
     eq((state.scores.get(S1.id).audio || []).length, before + 1, 'the take was saved');
     eq(document.activeElement?.dataset.fk, 'rec', 'focus stays on Record after stopping');
+    // no microphone: Record says that (it said permission was needed for every failure)
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('none', 'NotFoundError'); };
+    rec().click(); await sleep(300);
+    assert([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('No microphone was found.')), 'Takes says no microphone was found');
+    assert(!/Stop/.test(rec().innerText), 'and is not recording');
   } finally {
     navigator.mediaDevices.getUserMedia = realGUM; osc.stop(); ctx.close(); T.closePanel('takes');
     const s2 = state.scores.get(S1.id); for (const t of (s2.audio || []).slice(before)) await Tk.deleteTake(s2, t);

@@ -5,7 +5,7 @@
 //  • "Random spot" jumps to an unmastered spot anywhere in the library (interleaved practice
 //    beats block repetition for long-term retention).
 import { state, saveScore, uid, db, putFile, getFileBlob } from './db.js';
-import { h, icon, btn, toast, promptDlg, confirmDlg, fmtAgo, sheet } from './util.js';
+import { h, icon, btn, toast, promptDlg, confirmDlg, fmtAgo, sheet, micProblem } from './util.js';
 
 const STREAK_TO_BUMP = 3, STREAK_TO_MASTER = 5;
 
@@ -144,7 +144,7 @@ export async function openSpot(sc, sp) {
     const recBtn = btn(TK.rec ? `■ Stop · ${Math.round((Date.now() - TK.start) / 1000)}s` : '● Record take', async () => {
       if (TK.rec) { clearInterval(recTimer); const { blob, dur } = await stopTake(); if (dur >= 0.5) await saveTake(sc, sp, blob, dur); draw(); return; }
       stopPlayback();
-      try { await startTake(); } catch { return toast('Microphone permission is needed to record a take'); }
+      try { await startTake(); } catch (e) { (await import('./tools.js')).setAudioSession('playback'); return toast(micProblem(e), 6000); }
       recTimer = setInterval(() => { if (!TK.rec || !body.isConnected) return clearInterval(recTimer); draw(); }, 1000); draw();
     }, { class: 'sm' + (TK.rec ? ' danger' : ''), title: 'Record yourself playing this spot' });
     const playing = TK.playing?.take;

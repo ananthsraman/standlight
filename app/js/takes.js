@@ -4,7 +4,7 @@
 // Takes are ordinary recordings on the score (audio[] with kind "recording"), so backups, sync and older recordings
 // all keep working. Nothing records unless you tap Record.
 import { state, uid, saveScore, putFile, getFileBlob, db } from './db.js';
-import { h, btn, toast, fmtDur, fmtAgo, menu, promptDlg, confirmDlg } from './util.js';
+import { h, btn, toast, fmtDur, fmtAgo, menu, promptDlg, confirmDlg, micProblem } from './util.js';
 
 export const WHOLE = 'whole';
 /** The sections a take can cover: the whole piece, then every bookmark on the score in page order. */
@@ -117,7 +117,7 @@ export async function openTakes(sc) {
     const recBtn = btn(recLabel(), async () => {
       if (R.rec) { clearInterval(timer); const r = await stopRec(); if (r.dur >= 0.5) { const t = await saveTake(sc, { ...r, section: chosen, bpm: T.isMetronomeRunning() ? T.metronomeBpm() : null }); toast(`Saved ${t.name}`); } draw(); return; }
       stopPlayback();
-      try { await startRec(chosen); } catch { return toast('Microphone permission is needed to record'); }
+      try { await startRec(chosen); } catch (e) { T.setAudioSession('playback'); return toast(micProblem(e), 6000); }
       timer = setInterval(() => { if (!R.rec || !body.isConnected) return clearInterval(timer); const s = body.querySelector('[data-fk="rec"] span'); if (s) s.textContent = recLabel(); }, 1000); draw();
     }, { class: 'primary' + (R.rec ? ' danger' : ''), title: 'Record yourself playing this section' });
     recBtn.dataset.fk = 'rec';
