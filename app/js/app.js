@@ -1,12 +1,12 @@
 // Standlight — app bootstrap, shell, sidebar and router.
 import { state, loadState, onChange, setSetting, requestPersistence, db, recallPlace, rememberPlace } from './db.js';
-import { h, icon, btn, menu, toast, updateChecker, announceUpdate, $, closeTopSheet, closeMenus, debounce,  hashColor, LABEL_COLORS, cleanPath, baseName, isUnder, promptDlg } from './util.js';
+import { readJSON, h, icon, btn, menu, toast, updateChecker, announceUpdate, $, closeTopSheet, closeMenus, debounce,  hashColor, LABEL_COLORS, cleanPath, baseName, isUnder, promptDlg } from './util.js';
 import { childFolders, liveScores, scoresIn, categoryValues, trashedScores, createFolder, liveBookmarks, allFolderPaths } from './model.js';
 import * as Lib from './library.js';
 import { itemsFromDataTransfer, importItems } from './importer.js';
 
 export const app = { route: { name: 'home' }, history: [] };
-const expanded = new Set(JSON.parse(localStorage.getItem('fs.expanded') || '[]'));
+const expanded = new Set(readJSON('fs.expanded', []));
 
 export function storageGoneBanner() {
   if (document.querySelector('.storage-gone')) return;
