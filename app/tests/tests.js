@@ -1154,9 +1154,16 @@ test('No reminders by default: the backup reminder is off until the user turns i
   { const A = await import('../js/app.js'), had = state.scores; state.scores = new Map();
     try { A.go({ name: 'library' }); await sleep(100); A.go({ name: 'home' }); await sleep(300);
       const labels = [...document.querySelectorAll('#main button')].map(b => b.textContent.trim());
-      for (const x of ['Import', 'Sample Music', 'Demo Tour']) eq(labels.filter(l => l === x || l === (x === 'Import' ? 'Import Files' : x === 'Sample Music' ? 'Add Sample Music' : x)).length, 1, x + ' offered once: ' + labels.join(', '));
-      assert(labels.includes('Metronome'), 'the other tools stay');
-    } finally { state.scores = had; A.go({ name: 'library' }); await sleep(100); A.go({ name: 'home' }); await sleep(200); } }
+      for (const x of ['Import Music', 'Switch from forScore', 'Add Sample Music', 'Take the Tour']) eq(labels.filter(l => l === x).length, 1, x + ' offered once: ' + labels.join(', '));
+      eq([...document.querySelectorAll('#main .btn.primary')].map(b => b.textContent.trim()), ['Import Music'], 'one main action');
+      eq([...document.querySelectorAll('#main .quick button')].map(b => b.textContent.trim()), ['Metronome', 'Tuner', 'Drone', 'Piano', 'Recorder'], 'the practice tools stay');
+    } finally { state.scores = had; A.go({ name: 'library' }); await sleep(100); A.go({ name: 'home' }); await sleep(200); }
+    // with music, the Tools row is the practice tools only; the rest is in the Import sheet
+    if (state.scores.size) eq([...document.querySelectorAll('#main .quick button')].map(b => b.textContent.trim()), ['Metronome', 'Tuner', 'Drone', 'Piano', 'Recorder', 'Random Spot'], 'Tools row');
+    L.importSheet(''); await sleep(100);
+    const opts = [...document.querySelectorAll('.sheet .gi.click b')].map(b => b.textContent);
+    for (const x of ['Scan With Camera', 'Blank Manuscript', 'Sample Music', 'Switch from forScore']) assert(opts.includes(x), 'Import sheet offers ' + x);
+    closeSheets(); await sleep(150); }
   // Not now hides it for this launch only: nothing is saved, so it comes back next time
   const saved = JSON.stringify({ ...localStorage }), b = L.installBanner({ ios: true, standalone: false }); document.body.append(b);
   [...b.querySelectorAll('button')].find(x => /Not now/.test(x.textContent)).click();

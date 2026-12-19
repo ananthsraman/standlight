@@ -317,13 +317,12 @@ function renderHome(content, top) {
       h('div', { class: 'empty' }, h('div', { class: 'logo' }, 'Stand', h('b', {}, 'light')),
         h('h3', {}, 'No music yet'),
         h('p', {}, 'Import PDFs, a zipped folder or a forScore backup.'),
-        h('div', { class: 'row gap', style: { justifyContent: 'center', flexWrap: 'wrap', marginTop: '16px' } },
-          btn('Import Files', () => importSheet(''), { icon: 'import', class: 'primary' }),
-          btn('Import from forScore', () => go({ name: 'import', tab: 'forscore' }), { icon: 'import' }),
-          btn('Find Music', () => go({ name: 'imslp' }), { icon: 'globe' }),
-          btn('Add Sample Music', () => import('./demo.js').then(m => m.makeDemo()), { icon: 'music' }),
-          btn('Demo Tour', () => import('./tour.js').then(m => m.startTour()), { icon: 'play' }))),
-      quickTools({ empty: true }));
+        h('div', { style: { marginTop: '16px' } }, btn('Import Music', () => importSheet(''), { icon: 'import', class: 'primary big' })),
+        h('div', { class: 'row gap', style: { justifyContent: 'center', flexWrap: 'wrap', marginTop: '10px' } },
+          btn('Switch from forScore', () => go({ name: 'import', tab: 'forscore' }), { class: 'sm ghost' }),
+          btn('Add Sample Music', () => import('./demo.js').then(m => m.makeDemo()), { class: 'sm ghost' }),
+          btn('Take the Tour', () => import('./tour.js').then(m => m.startTour()), { class: 'sm ghost' }))),
+      h('div', { class: 'section-h' }, 'Tools'), quickTools({ empty: true }));
     return;
   }
   import('./app.js').then(a => { if (a.backupDue()) $('#home-banner')?.replaceChildren(h('div', { class: 'banner' }, icon('cloud'), h('div', { class: 'grow' }, h('b', {}, 'Time for a backup. '), `Last backup: ${fmtAgo(state.settings.lastBackup)}. Save your whole library to iCloud, a USB drive or Google Drive.`), btn('Back Up Now', () => go({ name: 'backup' }), { class: 'primary sm' }))); });
@@ -341,21 +340,16 @@ function renderHome(content, top) {
     h('div', { class: 'section-h' }, 'Recently Added'),
     collection(M.sortScores(all, 'added').slice(0, 12), { noSort: true }));
 }
-// With no music yet, the welcome card above already offers Import, Sample Music and Demo Tour, so the row leaves them out
+// The Tools row holds the practice tools only; Import, Scan, Blank Manuscript and Sample Music live in the Import sheet, the tour in Settings › About
 function quickTools({ empty = false } = {}) {
-  const t = (label, ic, fn) => empty && ['Import', 'Sample Music', 'Demo Tour'].includes(label) ? null : h('button', { onclick: fn }, icon(ic, 20), label);
+  const t = (label, ic, fn) => h('button', { onclick: fn }, icon(ic, 20), label);
   return h('div', { class: 'quick' },
     t('Metronome', 'metronome', () => import('./tools.js').then(m => m.openTool('metronome'))),
     t('Tuner', 'tuner', () => import('./tools.js').then(m => m.openTool('tuner'))),
     t('Drone', 'drone', () => import('./tools.js').then(m => m.openTool('drone'))),
     t('Piano', 'piano', () => import('./tools.js').then(m => m.openTool('piano'))),
     t('Recorder', 'mic', () => import('./tools.js').then(m => m.openTool('recorder'))),
-    t('Import', 'import', () => importSheet(currentFolder())),
-    t('Scan Pages', 'camera', () => import('./pages.js').then(m => m.scanFlow(''))),
-    t('Blank Manuscript', 'pages', () => import('./pages.js').then(m => m.templateFlow(''))),
-    t('Random Spot', 'zap', () => import('./spots.js').then(m => m.randomSpot())),
-    t('Sample Music', 'music', () => import('./demo.js').then(m => m.makeDemo())),
-    t('Demo Tour', 'play', () => import('./tour.js').then(m => m.startTour())));
+    empty ? null : t('Random Spot', 'zap', () => import('./spots.js').then(m => m.randomSpot())));
 }
 
 export function pinRoute(p) {
@@ -1061,7 +1055,8 @@ export function importSheet(dest = '', opts = {}) {
       opt('globe', 'Find Music', 'Search OpenScore, Mutopia, IMSLP and CPDL', () => { s.close(); opts.beforeLeave?.(); go({ name: 'imslp' }); }),
       opt('link', 'From a Link', 'Paste a direct PDF link', async () => { const u = await promptDlg('PDF link', { placeholder: 'https://…/score.pdf' }); if (u) { s.close(); try { const r = await (await import('./importer.js')).importFromUrl(u, dest); toast('Imported ' + r.score.title); done([r.score]); } catch (e) { toast(e.message, 6000); } } }),
       opt('zap', 'Switch from forScore', 'Bring your library, metadata and setlists over', () => { s.close(); opts.beforeLeave?.(); go({ name: 'import', tab: 'forscore' }); }),
-      opt('pages', 'Blank Manuscript', 'Staff paper, piano staves, guitar tab, lined, grid', () => { s.close(); import('./pages.js').then(m => m.templateFlow(dest)); })),
+      opt('pages', 'Blank Manuscript', 'Staff paper, piano staves, guitar tab, lined, grid', () => { s.close(); import('./pages.js').then(m => m.templateFlow(dest)); }),
+      opt('music', 'Sample Music', 'A few public-domain pieces to try things with', () => { s.close(); import('./demo.js').then(m => m.makeDemo()); })),
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Options'),
     h('div', { class: 'group' },
       h('label', { class: 'gi' }, combine, h('div', { class: 'grow' }, 'Combine images in each folder into one score')),

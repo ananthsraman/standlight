@@ -1,6 +1,6 @@
 // Guided tour: a few minutes on the main features, shown on real public-domain demo music. Each step sets
 // itself up; you read the card and tap Next.
-// Start it from Home › Demo Tour, Settings › About, or by opening the app with #tour at the end of the URL.
+// Start it from Home › Take the Tour (empty library), Settings › About, or by opening the app with #tour at the end of the URL.
 import { db, state, uid, saveScore, saveBookmark, saveSetlist, setSetting, putAnnotations, saveJournal, deleteJournal } from './db.js';
 import { h, icon, btn, toast, closeMenus } from './util.js';
 
@@ -124,7 +124,7 @@ const STEPS = [
     text: 'The practice log adds up the time you spend on each piece and shows your progress toward any goals you set, plus the pieces you haven’t played in a while.',
     run: async () => { await closeAll(); await closeViewer(); (await import('./app.js')).go({ name: 'dashboard' }); } },
   { title: 'Find Music',
-    text: 'Search free public-domain libraries (IMSLP, Mutopia, OpenScore and CPDL) and import straight into your folders. Sample Music on the Home screen adds a few real public-domain editions to try.',
+    text: 'Search free public-domain libraries (IMSLP, Mutopia, OpenScore and CPDL) and import straight into your folders. Sample Music in the Import sheet adds a few real public-domain editions to try.',
     run: async () => { await closeAll(); await closeViewer(); (await import('./app.js')).go({ name: 'imslp' }); } },
   { title: 'Nothing gets lost',
     text: 'One tap backs up everything, PDFs included, to iCloud Drive, Google Drive or a USB stick, with an optional password. Syncing two devices keeps the newest edit of every item, and any sync can be undone.',
