@@ -1183,6 +1183,11 @@ test('No reminders by default: the backup reminder is off until the user turns i
     L.importSheet(''); await sleep(100);
     const opts = [...document.querySelectorAll('.sheet .gi.click b')].map(b => b.textContent);
     for (const x of ['Scan With Camera', 'Blank Manuscript', 'Sample Music', 'Switch from forScore']) assert(opts.includes(x), 'Import sheet offers ' + x);
+    // four starts in view; the rest and the options wait under a closed More Ways
+    const more = document.querySelector('.sheet details.import-more'); assert(more && !more.open, 'More Ways starts closed');
+    eq([...document.querySelectorAll('.sheet .gi.click b')].filter(b => !more.contains(b)).map(b => b.textContent), ['Files', 'Switch from forScore', 'Scan With Camera', 'Find Music'], 'in view');
+    eq([...more.querySelectorAll('.gi.click b')].map(b => b.textContent), ['A Whole Folder', 'Compressed Folder (.zip)', 'Google Drive', 'From a Link', 'Blank Manuscript', 'Sample Music'], 'under More Ways');
+    assert(more.querySelectorAll('input[type=checkbox]').length === 2, 'the options are under More Ways too');
     closeSheets(); await sleep(150); }
   // Not now hides it for this launch only: nothing is saved, so it comes back next time
   const saved = JSON.stringify({ ...localStorage }), b = L.installBanner({ ios: true, standalone: false }); document.body.append(b);
