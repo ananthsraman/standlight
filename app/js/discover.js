@@ -1,6 +1,6 @@
 // Finding music: web search shortcuts for music sites, direct PDF import from links, reference video player.
 import { state, setSetting } from './db.js';
-import { h, icon, btn, toast, sheet, promptDlg, debounce, pickFiles, cleanPath, joinPath, safeOpen } from './util.js';
+import { readJSON, h, icon, btn, toast, sheet, promptDlg, debounce, pickFiles, cleanPath, joinPath, safeOpen } from './util.js';
 import { importItems, importFromUrl, itemsFromFileList } from './importer.js';
 
 // ---------- Web page: music search hub ----------
@@ -22,7 +22,7 @@ export async function renderWeb(content, top) {
   L.topbar(top, { title: 'Find Music on the Web', search: false });
   const q = h('input', { type: 'search', placeholder: 'What are you looking for?', style: { fontSize: '17px', padding: '13px 14px' } });
   const go = url => { if (!url) return import('./app.js').then(a => a.go({ name: 'imslp', q: q.value })); safeOpen(url.replace('%s', encodeURIComponent(q.value.trim()))); };
-  const recent = JSON.parse(localStorage.getItem('fs.weblinks') || '[]');
+  const recent = readJSON('fs.weblinks', []);
   content.replaceChildren(
     q,
     h('div', { class: 'quick', style: { marginTop: '12px' } }, SITES.map(([name, url, ic]) => h('button', { onclick: () => go(url) }, icon(ic, 22), name))),

@@ -1,7 +1,7 @@
 // Practice tools: metronome, tuner, drone, piano/pitch pipe, audio tracks, recorder, practice timer.
 // All are floating panels usable on top of a score, or full-size from the Tools page.
 import { state, saveScore, putFile, getFileBlob, setSetting, uid, db } from './db.js';
-import { h, icon, btn, menu, toast, sheet, promptDlg, $, $$, clamp, fmtDur, pickFiles, micProblem } from './util.js';
+import { readJSON, h, icon, btn, menu, toast, sheet, promptDlg, $, $$, clamp, fmtDur, pickFiles, micProblem } from './util.js';
 
 // ---------- Audio context ----------
 let ac = null;
@@ -25,7 +25,7 @@ const narrowScreen = () => innerWidth < 600;
 function focusPanel(el) { if (narrowScreen()) panels.forEach(o => { if (o.el !== el) o.el.classList.add('min'); }); }
 function panel(id, title, body, { width = 360, onClose } = {}) {
   if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; return p; }
-  const saved = JSON.parse(localStorage.getItem('fs.panel.' + id) || 'null');
+  const saved = readJSON('fs.panel.' + id, null);
   const el = h('div', { class: 'fpanel', style: { width: width + 'px', left: (saved?.x ?? Math.max(10, innerWidth - width - 20)) + 'px', top: (saved?.y ?? 80 + panels.size * 30) + 'px', zIndex: ++zTop } });
   const head = h('div', { class: 'fp-head' }, h('h3', {}, title),
     btn('Minimize', () => { if (el.classList.toggle('min')) return; focusPanel(el); el.style.zIndex = ++zTop; }, { icon: 'down', iconOnly: true, class: 'ghost sm' }),
@@ -69,7 +69,7 @@ const M = {
   mode: 'both', running: false, countIn: 0, trainer: null, gap: null, poly: 0, randomMute: 0,
   nextTime: 0, beat: 0, subIdx: 0, bar: 0, timer: null, taps: [],
 };
-Object.assign(M, JSON.parse(localStorage.getItem('fs.metro') || '{}'), { running: false });
+Object.assign(M, readJSON('fs.metro', {}), { running: false });
 const saveM = () => localStorage.setItem('fs.metro', JSON.stringify({ bpm: M.bpm, beats: M.beats, unit: M.unit, accents: M.accents, sub: M.sub, swing: M.swing, subVol: M.subVol, sound: M.sound, vol: M.vol, pan: M.pan, mode: M.mode, poly: M.poly }));
 
 const SOUNDS = {
@@ -333,7 +333,7 @@ function stopTuner() { cancelAnimationFrame(T.raf); T.stream?.getTracks().forEac
 // DRONE — sustained tone with selectable timbre & just-tuned intervals
 // =====================================================================
 const D = { playing: false, midi: 57, timbre: 'warm', vol: 0.35, fifth: false, octave: false, third: 0, nodes: [], master: null };
-Object.assign(D, JSON.parse(localStorage.getItem('fs.drone') || '{}'), { playing: false, nodes: [], master: null });
+Object.assign(D, readJSON('fs.drone', {}), { playing: false, nodes: [], master: null });
 const saveD = () => localStorage.setItem('fs.drone', JSON.stringify({ midi: D.midi, timbre: D.timbre, vol: D.vol, fifth: D.fifth, octave: D.octave, third: D.third }));
 const TIMBRES = { pure: 'Pure (sine)', warm: 'Warm organ', strings: 'Strings', reed: 'Reed', choir: 'Choir' };
 function voice(freq, gain, timbre) {

@@ -35,6 +35,13 @@ export function h(tag, attrs = {}, ...children) {
   }
   return el;
 }
+// Saved JSON that is missing, unreadable or the wrong shape (cleared storage, a bad write, a hand edit) gives the fallback instead of an error
+export function readJSON(key, fallback, store = localStorage) {
+  let v; try { v = JSON.parse(store.getItem(key)); } catch { return fallback; }
+  if (Array.isArray(fallback)) return Array.isArray(v) ? v : fallback;
+  if (fallback && typeof fallback === 'object') return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
+  return v ?? fallback;
+}
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 

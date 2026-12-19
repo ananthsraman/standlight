@@ -4,7 +4,7 @@
 // are kept in memory only — never written to storage — so after the app restarts, the next manual Sync asks to
 // sign in again. Only the provider's own API hosts are ever contacted.
 import { state } from './db.js';
-import { cleanPath } from './util.js';
+import { cleanPath, readJSON } from './util.js';
 
 const MAX_ITEMS = 2000, MAX_DEPTH = 8;
 const tokens = { dropbox: null, onedrive: null }; // { value, exp } — memory only
@@ -72,7 +72,7 @@ export async function startSignIn(p, resume) {
 export async function handleRedirect(search = location.search) {
   const q = new URLSearchParams(search);
   if (!q.has('code') && !q.has('error')) return null;
-  const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
+  const pending = readJSON(PENDING, null, sessionStorage);
   sessionStorage.removeItem(PENDING);
   history.replaceState(null, '', location.pathname + location.hash); // never leave the code in the address bar
   if (!pending || q.get('state') !== pending.state || Date.now() - pending.at > 15 * 60e3) throw new Error('Sign-in was not started here or has expired. Please try again.');

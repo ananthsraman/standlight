@@ -604,6 +604,16 @@ test('Rehearsal marks: tap letters, then "Go to letter C" (out of a bookmark too
   await Vw.closeViewer(); await D.setSetting('twoUp', 'auto'); sc.pageOffset = 0; await D.saveScore(sc);
 });
 test('Bookmark with its own tempo sets the metronome', async () => {
+  // saved tool state that is unreadable or the wrong shape gives the defaults instead of breaking the tools (a corrupt fs.metro did)
+  { const K = 'fs.__probe';
+    for (const [raw, fb, want] of [['{oops', {}, {}], ['[1,2]', {}, {}], ['5', {}, {}], ['null', [], []], ['{"a":1}', [], []], ['{"bpm":90}', {}, { bpm: 90 }], ['[3]', [], [3]]]) { localStorage.setItem(K, raw); eq(U.readJSON(K, fb), want, 'readJSON ' + raw); }
+    localStorage.removeItem(K); eq(U.readJSON(K, null), null, 'missing gives the fallback');
+    const T = await import('../js/tools.js'), was = localStorage.getItem('fs.panel.metronome');
+    localStorage.setItem('fs.panel.metronome', '{not json');
+    try { T.openTool('metronome'); await sleep(150); assert(document.querySelector('.fpanel #metro-ui'), 'the metronome opens with a corrupt saved position'); }
+    finally { closeSheets(); document.querySelectorAll('.fpanel').forEach(e => e.querySelector('[aria-label=Close]')?.click()); if (was) localStorage.setItem('fs.panel.metronome', was); else localStorage.removeItem('fs.panel.metronome'); }
+    const src = await (await fetch('../js/tools.js')).text() + await (await fetch('../js/app.js')).text();
+    assert(!/JSON\.parse\(localStorage/.test(src), 'tools and the app shell read saved JSON through readJSON'); }
   // table-of-contents import: rows the score can't hold are left out and counted (they were saved as they were)
   { const csv = [['title', 'start', 'end'], ['Allegro', '1', '2'], ['Adagio', '3', ''], ['Coda', '9', '10'], ['Rondo', '4', '3'], ['', '', '']];
     const { rows, left } = Vw.tocRows(csv, 4);
