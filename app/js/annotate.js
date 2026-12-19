@@ -96,13 +96,16 @@ function buildToolbar() {
   }), h('button', { class: 'preset', title: 'Save current as preset', onclick: async () => { await setSetting('presets', [...(state.settings.presets || []), { t: A.tool === 'hl' ? 'hl' : 'ink', c: A.color, w: A.w, a: A.alpha }]); refreshTb(); } }, icon('plus', 16)));
   tb.append(
     presets, h('div', { class: 'vsep' }),
-    tool('ink', 'pen', 'Pen'), tool('hl', 'hl', 'Highlighter'), tool('white', 'whiteout', 'Whiteout (paints white over the printed music)'),
-    tool('erase', 'eraser', 'Eraser (removes your markings; the printed music stays)'), tool('select', 'select', 'Select: draw a loop around markings, or drag a box'),
-    tool('text', 'text', 'Text'), tool('stamp', 'stamp', 'Stamps (tap again for library)', () => stampPicker()), tool('shape', 'shapes', 'Shapes (tap again to choose)', el => shapeMenu(el)),
+    // Up front: the tools most markings use. Whiteout, Select, Shapes, Ruler and Layers are under More; the one in use shows here too
+    tool('ink', 'pen', 'Pen'), tool('hl', 'hl', 'Highlighter'),
+    tool('erase', 'eraser', 'Eraser (removes your markings; the printed music stays)'),
+    tool('text', 'text', 'Text'), tool('stamp', 'stamp', 'Stamps (tap again for library)', () => stampPicker()),
+    A.tool === 'white' ? tool('white', 'whiteout', WHITEOUT) : null,
+    A.tool === 'select' ? tool('select', 'select', SELECT) : null,
+    A.tool === 'shape' ? tool('shape', 'shapes', 'Shapes (tap again to choose)', el => shapeMenu(el)) : null,
+    A.ruler ? h('button', { class: 'tool on', title: 'Ruler', onclick: () => toggleRuler() }, icon('ruler', 22)) : null,
     h('div', { class: 'vsep' }),
     h('button', { class: 'tool', title: 'Color & size', onclick: e => colorPanel(e.currentTarget) }, h('span', { class: 'swatch', style: { background: A.color } })),
-    h('button', { class: 'tool' + (A.ruler ? ' on' : ''), title: 'Ruler', onclick: () => toggleRuler() }, icon('ruler', 22)),
-    h('button', { class: 'tool', title: 'Layers', onclick: e => layersPanel(e.currentTarget) }, icon('layers', 22)),
     h('button', { class: 'tool', title: 'Undo', onclick: () => undo() }, icon('undo', 22)),
     h('button', { class: 'tool', title: 'Redo', onclick: () => redo() }, icon('redo', 22)),
     h('button', { class: 'tool', title: 'More', onclick: e => moreMenu(e.currentTarget) }, icon('more', 22)),
@@ -203,8 +206,16 @@ async function reassignLayer(from, to) {
   redrawAnnotations();
 }
 
+const WHITEOUT = 'Whiteout (paints white over the printed music)', SELECT = 'Select: draw a loop around markings, or drag a box';
+const pick = t => { A.tool = t; if (t !== 'select') clearSel(); refreshTb(); };
 function moreMenu(anchor) {
   menu(anchor, [
+    { label: 'Whiteout', icon: 'whiteout', hint: 'covers the print', checked: A.tool === 'white', fn: () => pick('white') },
+    { label: 'Select', icon: 'select', hint: 'loop or box', checked: A.tool === 'select', fn: () => pick('select') },
+    { label: 'Shapes…', icon: 'shapes', checked: A.tool === 'shape', fn: () => shapeMenu(anchor) },
+    { label: 'Ruler', icon: 'ruler', checked: !!A.ruler, fn: () => toggleRuler() },
+    { label: 'Layers…', icon: 'layers', fn: () => layersPanel(anchor) },
+    '-',
     { label: 'Copy All Markings on Page', icon: 'copy', fn: async () => { const e = V.score.pages[V.page]; A.clipboard = structuredClone((await annRec(e)).items); toast(`Copied ${A.clipboard.length} markings`); } },
     { label: 'Paste Markings', icon: 'import', disabled: !A.clipboard, fn: async () => { const e = V.score.pages[V.page]; const rec = await annRec(e); const add = structuredClone(A.clipboard).map(it => ({ ...it, l: A.layer })); rec.items.push(...add); pushUndo({ uid: e.uid, add }); persist(rec); redrawAnnotations(); } },
     { label: 'Clear This Page', icon: 'eraser', danger: true, fn: () => clearPage(null) },
