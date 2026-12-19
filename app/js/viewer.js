@@ -1160,7 +1160,7 @@ function toolsMenu(anchor) {
     { label: 'Transpose for…', icon: 'music', fn: () => import('./library.js').then(l => l.transposeDialog(sc)) },
     { label: 'Share / Export…', icon: 'share', fn: () => import('./export.js').then(m => m.exportScoreSheet(sc)) },
     { label: 'Print', icon: 'export', fn: () => import('./export.js').then(m => m.printScore(sc)) },
-    { label: 'Pin as Hub', icon: 'pin', fn: () => import('./library.js').then(l => l.pin({ type: 'score', ref: sc.id, title: sc.title })) },
+    { label: 'Pin to Sidebar', icon: 'pin', fn: () => import('./library.js').then(l => l.pin({ type: 'score', ref: sc.id, title: sc.title })) },
     { label: 'Jump to Another Score…', icon: 'search', fn: () => quickSwitcher() },
     { label: 'Import Music…', icon: 'import', fn: () => importFromReader() },
   ], { title: 'Tools' });

@@ -174,7 +174,7 @@ export function renderSidebar() {
       sbItem('Search', 'search', { name: 'search', q: '' }),
       sbItem('Recent', 'clock', { name: 'recent' })),
     pins.length ? h('div', { class: 'sb-section' },
-      h('div', { class: 'sb-title' }, 'Pinned Hubs'),
+      h('div', { class: 'sb-title' }, 'Pinned'),
       pins.map((p, i) => sbItem(p.title, pinIcon(p), Lib.pinRoute(p), { menu: el => menu(el, [{ label: 'Unpin', icon: 'pin', fn: () => Lib.unpin(i) }]) }))) : null,
     h('div', { class: 'sb-section' },
       h('div', { class: 'sb-title' }, 'Library', h('button', { onclick: async () => { const n = await promptDlg('New folder', { placeholder: 'e.g. Violin/Etudes' }); if (n) { await createFolder(n); go({ name: 'folder', path: cleanPath(n) }); } }, title: 'New folder' }, icon('plus', 16))),
@@ -190,32 +190,39 @@ export function renderSidebar() {
       sbItem('Bookmarks', 'bookmark', { name: 'bookmarks' }, { count: liveBookmarks().length || '' }),
       sbItem('Favorites', 'star', { name: 'favorites' }),
       sbItem('Flagged Pages', 'flag', { name: 'flags' }),
-      sbItem('Composers', 'music', { name: 'category', field: 'composers' }),
-      sbItem('Genres', 'tag', { name: 'category', field: 'genres' }),
-      sbItem('Tags', 'tag', { name: 'category', field: 'tags' }),
-      sbItem('Keys', 'music', { name: 'category', field: 'key' }),
-      sbItem('Status', 'target', { name: 'category', field: 'status' }),
-      labels.map(([l, n]) => sbItem(l, h('span', { class: 'dot', style: { background: LABEL_COLORS[l] || hashColor(l), margin: '0 5px' } }), { name: 'cat', field: 'labels', value: l }, { count: n }))),
+      labels.map(([l, n]) => sbItem(l, h('span', { class: 'dot', style: { background: LABEL_COLORS[l] || hashColor(l), margin: '0 5px' } }), { name: 'cat', field: 'labels', value: l }, { count: n })),
+      browseMore()),
     h('div', { class: 'sb-section' },
       h('div', { class: 'sb-title' }, 'Shared Hubs', h('button', { onclick: () => go({ name: 'hubs' }), title: 'Add hub' }, icon('plus', 16))),
-      hubs.length ? hubs.map(hb => sbItem(hb.name, 'hub', { name: 'hub', id: hb.id }, { count: hb.error ? '⚠︎' : '' })) : sbItem('Subscribe to a hub', 'hub', { name: 'hubs' })),
+      hubs.length ? hubs.map(hb => sbItem(hb.name, 'hub', { name: 'hub', id: hb.id }, { count: hb.error ? '⚠︎' : '' })) : sbItem('Join a Shared Hub', 'hub', { name: 'hubs' })),
     h('div', { class: 'sb-section' },
       h('div', { class: 'sb-title' }, 'Practice'),
       sbItem('Tools', 'metronome', { name: 'tools' }),
       sbItem('Dashboard', 'chart', { name: 'dashboard' }),
       sbItem('Journal', 'book', { name: 'journal' })),
     h('div', { class: 'sb-section' },
-      h('div', { class: 'sb-title' }, 'Find Music'),
+      h('div', { class: 'sb-title' }, 'Get Music'),
+      sbItem('Import', 'import', { name: 'import' }),
       sbItem('Find Music', 'globe', { name: 'imslp' }),
       sbItem('Web', 'globe', { name: 'web' }),
       sbItem('Google Drive', 'drive', { name: 'drive' })),
     h('div', { class: 'sb-section' },
       h('div', { class: 'sb-title' }, 'Data'),
-      sbItem('Import', 'import', { name: 'import' }),
       sbItem('Backup & Restore', 'cloud', { name: 'backup' }, { count: backupDue() ? '!' : '' }),
       sbItem('Recently Deleted', 'trash', { name: 'trash' }, { count: trash || '' }),
       sbItem('Settings', 'settings', { name: 'settings' })),
   );
+}
+// Composers, Genres, Tags, Keys and Status sit under one fold that stays as it was left, and opens by itself when one of them is the current page
+const BROWSE_MORE = [['Composers', 'music', 'composers'], ['Genres', 'tag', 'genres'], ['Tags', 'tag', 'tags'], ['Keys', 'music', 'key'], ['Status', 'target', 'status']];
+function browseMore() {
+  const here = app.route?.name === 'category' && BROWSE_MORE.some(b => b[2] === app.route.field);
+  let open = here; try { open = here || localStorage.getItem('fs.sbMore') === '1'; } catch { }
+  const d = h('details', { class: 'sb-more', open: open || null },
+    h('summary', { class: 'sb-item', tabindex: '0' }, icon('more', 20), h('span', { class: 'grow ellipsis' }, 'Composers, Genres, Tags…')),
+    BROWSE_MORE.map(([l, ic, f]) => sbItem(l, ic, { name: 'category', field: f })));
+  d.addEventListener('toggle', () => { try { localStorage.setItem('fs.sbMore', d.open ? '1' : '0'); } catch { } });
+  return d;
 }
 export function backupDue() {
   const days = state.settings.backupReminderDays || 0;
