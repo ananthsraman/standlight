@@ -193,7 +193,7 @@ export function renderSidebar() {
       labels.map(([l, n]) => sbItem(l, h('span', { class: 'dot', style: { background: LABEL_COLORS[l] || hashColor(l), margin: '0 5px' } }), { name: 'cat', field: 'labels', value: l }, { count: n })),
       browseMore()),
     h('div', { class: 'sb-section' },
-      h('div', { class: 'sb-title' }, 'Shared Hubs', h('button', { onclick: () => go({ name: 'hubs' }), title: 'Add hub' }, icon('plus', 16))),
+      h('div', { class: 'sb-title' }, 'Shared Hubs', h('button', { onclick: () => go({ name: 'hubs' }), title: 'Join a Shared Hub' }, icon('plus', 16))),
       hubs.length ? hubs.map(hb => sbItem(hb.name, 'hub', { name: 'hub', id: hb.id }, { count: hb.error ? '⚠︎' : '' })) : sbItem('Join a Shared Hub', 'hub', { name: 'hubs' })),
     h('div', { class: 'sb-section' },
       h('div', { class: 'sb-title' }, 'Practice'),

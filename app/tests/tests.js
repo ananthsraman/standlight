@@ -1589,6 +1589,7 @@ test('Keyboard only: tiles, rows and sidebar items can be focused and opened wit
     // the sidebar is shorter: Composers…Status fold away and remember it; Import sits with the other ways to get music
     const titles = [...document.querySelectorAll('#sidebar .sb-title')].map(e => e.textContent.trim());
     assert(titles.includes('Get Music') && !titles.includes('Find Music') && !titles.includes('Pinned Hubs'), 'sidebar sections: ' + titles);
+    eq([...document.querySelectorAll('#sidebar .sb-title button')].map(b => b.title), ['New folder', 'New setlist', 'Join a Shared Hub'], 'each + says what it does, in the words used elsewhere');
     const more = () => document.querySelector('#sidebar details.sb-more');
     localStorage.setItem('fs.sbMore', '0'); A.renderSidebar();
     assert(more() && !more().open && more().querySelector('summary').tabIndex === 0, 'the fold starts closed and can be reached with Tab');

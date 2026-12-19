@@ -10,6 +10,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Pen markings from forScore come over: each page's markings in a forScore backup or archive appear over the matching page in a "forScore markings" layer, which Annotate › Layers can show, hide or delete. They are a picture of the markings, not separate strokes.
 
 ### Fixed
+- The + beside Shared Hubs in the sidebar is named "Join a Shared Hub" (was "Add hub"), the same words as the Hubs page.
 - Plainer words on four everyday screens. Storage says "Not protected yet" instead of "Not persistent". Trim margins says the file itself isn't changed, instead of "Non-destructive". Switch from forScore lists titles, composers and tags instead of "metadata". Make Folder From This says it makes no copies, instead of "aliases".
 - Saved settings that got damaged (a bad write, or storage edited by hand) no longer break things. Before, a damaged metronome or drone setting stopped the audio tools from loading, and a damaged list of open sidebar folders stopped the app itself from starting. Now each falls back to its defaults. The same goes for tool panel positions, recent web links and a pending cloud sign-in.
 - The Import sheet is shorter. In view: Files, Switch from forScore, Scan With Camera and Find Music, with shorter descriptions. A Whole Folder, Compressed Folder, Google Drive, From a Link, Blank Manuscript, Sample Music and the two import options are one tap away under More Ways.
