@@ -465,7 +465,7 @@ export function pickFiles({ accept = '', multiple = true, directory = false, cap
 export function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 // A Google API key built into the app lets members join a public Google Drive hub with no setup and no sign-in. It is
 // meant to be public: restricted in Google Cloud to this site and to the Drive API, which can only read files shared
-// with "anyone with the link". A key in Settings › Google Drive is used instead when there is one.
+// with "anyone with the link". A key in Settings › Advanced › Google Drive is used instead when there is one.
 export const BUILTIN_DRIVE_API_KEY = 'AIzaSyB5b6uZTc1ER1mJa4JCHsznnu-WIdjhuV0';
 export function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 
