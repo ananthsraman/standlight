@@ -352,7 +352,15 @@ test('Duplicate finder merges identical files into one score with aliases', asyn
 test('Reader in Slide Over: buttons hidden from the narrow top bar are in the … menu', async () => {
   await Vw.openScore(S1.id, { page: 0 }); await sleep(500); Vw.setChrome?.(true); Vw.updateChrome();
   const bar = Vw.V.topBar, hide = [...bar.querySelectorAll('.narrow-hide')].map(b => b.getAttribute('aria-label'));
-  eq(hide.sort(), ['Flag page', 'Library', 'Metronome'], 'the buttons that give way in a narrow window');
+  eq(hide.sort(), ['Flag page', 'Library'], 'the buttons that give way in a narrow window');
+  // a quieter bar: Metronome is in Practice (and on M), not a second button; Annotate, Practice and Display carry a word when there's room
+  eq([...bar.querySelectorAll('button')].filter(b => b.getAttribute('aria-label') === 'Metronome').length, 0, 'one way to the metronome in the bar');
+  for (const l of ['Annotate', 'Practice', 'Display']) { const b = bar.querySelector(`button.lbl[aria-label="${l}"]`); assert(b && b.querySelector('span')?.textContent === l, l + ' has a word'); }
+  // the first time the controls tuck away, one line says how to bring them back, and only once
+  const had = localStorage.getItem('fs.tapHint'); localStorage.removeItem('fs.tapHint'); document.querySelectorAll('.toast').forEach(t => t.remove());
+  Vw.tapHintOnce(); assert([...document.querySelectorAll('.toast')].some(t => t.textContent.includes(Vw.TAP_HINT)), 'hint shows');
+  document.querySelectorAll('.toast').forEach(t => t.remove()); Vw.tapHintOnce(); assert(![...document.querySelectorAll('.toast')].some(t => t.textContent.includes(Vw.TAP_HINT)), 'only once');
+  if (had) localStorage.setItem('fs.tapHint', had);
   const css = [...document.styleSheets].flatMap(ss => { try { return [...ss.cssRules].map(r => r.cssText); } catch { return []; } }).join('\n');
   assert(/max-width: 400px[\s\S]*\.vbar\.top \.narrow-hide \{ display: none; \}/.test(css), 'hidden at Slide Over width');
   const items = () => [...document.querySelectorAll('.popmenu button, .popmenu .item, .popmenu [role=menuitem]')].map(e => e.textContent.trim());
@@ -363,7 +371,7 @@ test('Reader in Slide Over: buttons hidden from the narrow top bar are in the �
   bar.querySelectorAll('.narrow-hide').forEach(b => b.style.display = 'none'); // what the 400 px rule does
   more.click(); await sleep(150);
   const got = items();
-  for (const want of ['Search Library…', 'Flag Page', 'Metronome']) assert(got.some(t => t.startsWith(want)), 'narrow window menu has ' + want + ': ' + got.slice(0, 5).join(' | '));
+  for (const want of ['Search Library…', 'Flag Page']) assert(got.some(t => t.startsWith(want)), 'narrow window menu has ' + want + ': ' + got.slice(0, 5).join(' | '));
   U.closeMenus(); Vw.closeViewer(); await sleep(200);
 });
 test('Escape in the reader closes the menu, then the tool panel, and only then the score', async () => {
@@ -485,6 +493,8 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   const sl = { id: D.uid('l_'), title: 'Gig', createdAt: Date.now(), sort: 'manual', smart: null, items: [{ type: 'score', id: S1.id }, { type: 'placeholder', title: 'Intermission' }, { type: 'score', id: S2.id }] };
   await D.saveSetlist(sl);
   L.playSetlist(sl); await sleep(700); eq(Vw.V.perform, false, 'plain Play is not performance mode'); assert(!document.querySelector('#viewer.perform'));
+  { const n = Vw.V.playlist.items.length, pos = Vw.V.topBar.querySelector('.setpos'); // the setlist chip says what its numbers mean
+    eq([pos.textContent.trim(), pos.getAttribute('aria-label')], [`1 of ${n}`, `Piece 1 of ${n} in “Gig”`]); }
   await Vw.closeViewer();
   L.playSetlist(sl, 0, { perform: true }); await sleep(700);
   eq(Vw.V.perform, true); assert(document.querySelector('#viewer.perform'), 'viewer marked'); eq(state.settings.stageLock, false, 'user setting untouched');
