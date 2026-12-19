@@ -747,11 +747,20 @@ test('An Apple Pencil on the page starts annotating and draws that stroke; Stage
   await D.setSetting('pencilAnnotates', true);
   // the eraser-looking button is the Eraser, which removes markings only; Whiteout has its own icon
   await Vw.toggleAnnotate(); await sleep(500);
-  const er = document.querySelector('.atools button[title^="Eraser"]'), wo = document.querySelector('.atools button[title^="Whiteout"]');
+  // up front: Pen, Highlighter, Eraser, Text, Stamps, colour, Undo, Redo; Whiteout, Select, Shapes, Ruler and Layers are under More
+  const titles = [...document.querySelectorAll('.atools button.tool')].map(b => b.title.split(' ')[0]);
+  for (const t of ['Pen', 'Highlighter', 'Eraser', 'Text', 'Stamps', 'Undo', 'Redo', 'More']) assert(titles.includes(t), t + ' up front: ' + titles);
+  for (const t of ['Whiteout', 'Select:', 'Shapes', 'Ruler', 'Layers']) assert(!titles.includes(t), t + ' moved under More');
+  document.querySelector('.atools button[title="More"]').click(); await sleep(150);
+  const moreItems = [...document.querySelectorAll('.popmenu .popitem')];
+  eq(moreItems.slice(0, 5).map(b => b.querySelector('.grow').textContent), ['Whiteout', 'Select', 'Shapes…', 'Ruler', 'Layers…'], 'the other tools lead the More menu');
+  const er = document.querySelector('.atools button[title^="Eraser"]'), wo = moreItems[0];
   assert(er && wo, 'both tools present');
   const U = await import('../js/util.js');
   eq(er.querySelector('path').getAttribute('d'), U.icon('eraser', 22).querySelector('path').getAttribute('d'), 'Eraser shows the eraser icon');
   assert(wo.querySelector('path').getAttribute('d') !== er.querySelector('path').getAttribute('d'), 'Whiteout looks different');
+  wo.click(); await sleep(150);
+  assert(document.querySelector('.atools button.tool.on[title^="Whiteout"]'), 'the tool in use shows in the bar while it is chosen');
   await Vw.toggleAnnotate(); Vw.closeViewer(); await D.setSetting('twoUp', 'auto');
 });
 test('A stylus eraser end erases score markings (even the middle of a long ruler line) with the pen tool selected; undo brings them back', async () => {
@@ -783,7 +792,8 @@ test('Select: a lasso loop picks the markings inside it, the corner handle resiz
   await D.putAnnotations({ key: `${s.id}:${u}`, scoreId: s.id, uid: u, items: [inkA, inkB, stamp] });
   await D.setSetting('twoUp', 'never'); await Vw.openScore(s.id, { page: 0 }); await sleep(500);
   await Vw.toggleAnnotate(); await sleep(700);
-  document.querySelector('.atools button[title^="Select"]').click(); await sleep(150);
+  document.querySelector('.atools button[title="More"]').click(); await sleep(150);
+  [...document.querySelectorAll('.popmenu .popitem')].find(b => b.textContent.startsWith('Select')).click(); await sleep(150);
   const AN = await import('../js/annotate.js');
   const slot = document.querySelector('#viewer .pageslot'), r = slot.getBoundingClientRect(), ov = document.querySelector('.anno-input');
   const scr = (x, y) => [r.left + x * r.width, r.top + y * r.height];
