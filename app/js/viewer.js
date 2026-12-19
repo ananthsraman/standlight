@@ -50,7 +50,7 @@ export async function openScore(id, ctx = {}) {
   await show(true);
   updateChrome();
   // The controls tuck away shortly after opening, unless a tap has already shown or hidden them
-  clearTimeout(V._autoHideT); V._autoHideT = setTimeout(() => { if (V.open && !V.annotating && !V.chromePinned) setChrome(false); }, 1600);
+  clearTimeout(V._autoHideT); V._autoHideT = setTimeout(() => { if (V.open && !V.annotating && !V.chromePinned) { setChrome(false); tapHintOnce(); } }, 1600);
   // Per-score metronome tempo
   window.fsCurrentScore = score;
   window.dispatchEvent(new CustomEvent('fs:scoreopen', { detail: { score } }));
@@ -762,6 +762,12 @@ function onKey(e) {
 }
 
 // ---------- Chrome (top & bottom bars) ----------
+// The first time the controls tuck away, one line says how to get them back; it never shows again on this device
+export const TAP_HINT = 'Tap the middle of the page to show the controls again.';
+export function tapHintOnce() {
+  try { if (localStorage.getItem('fs.tapHint')) return; localStorage.setItem('fs.tapHint', '1'); } catch { return; }
+  toast(TAP_HINT, 4000);
+}
 function toggleChrome() { setChrome(!V.chrome); }
 function setChrome(on) {
   V.chrome = on;
@@ -777,15 +783,15 @@ export function updateChrome() {
     btn('Close', () => closeViewer(), { icon: 'back', iconOnly: true, class: 'ghost' }),
     btn('Library', e => libraryMenu(e.currentTarget), { icon: 'library', iconOnly: true, class: 'ghost narrow-hide' }),
     btn('Bookmarks', e => bookmarksMenu(e.currentTarget), { icon: 'bookmark', iconOnly: true, class: 'ghost' + (isBm ? ' on' : '') }),
-    pl ? btn(`${pl.index + 1}/${pl.items.length}`, e => playlistMenu(e.currentTarget), { icon: 'setlist', class: 'sm ghost setpos', title: 'Setlist position' }) : null,
+    pl ? btn(`${pl.index + 1} of ${pl.items.length}`, e => playlistMenu(e.currentTarget), { icon: 'setlist', class: 'sm ghost setpos', label: `Piece ${pl.index + 1} of ${pl.items.length} in “${pl.title}”` }) : null,
     relatedOf(sc).length ? btn('Related', e => relatedMenu(e.currentTarget), { icon: 'copy', class: 'sm ghost related', title: 'Switch to a related part or score' }) : null,
     h('div', { class: 'vtitle', onclick: () => import('./library.js').then(l => l.editScore(sc)) },
       h('div', { class: 't ellipsis' }, V.bookmark ? `${V.bookmark.title}` : sc.title),
       h('div', { class: 'c ellipsis' }, V.bookmark ? sc.title : (sc.composers || []).join(', ') + (sc.key ? ' · ' + sc.key : ''))),
     btn('Flag page', () => toggleFlag(), { icon: 'flag', iconOnly: true, class: 'ghost narrow-hide' + (flagged ? ' on' : '') }),
-    btn('Annotate', () => toggleAnnotate(), { icon: 'pen', iconOnly: true, class: 'ghost' + (V.annotating ? ' on' : '') }),
-    btn('Metronome', () => import('./tools.js').then(t => t.openTool('metronome', { score: sc })), { icon: 'metronome', iconOnly: true, class: 'ghost narrow-hide' }),
-    btn('Audio tools', e => menu(e.currentTarget, [
+    // the three things people reach for while reading carry a word beside the icon when there's room; the rest stay icons
+    btn('Annotate', () => toggleAnnotate(), { icon: 'pen', label: 'Annotate', class: 'ghost sm lbl' + (V.annotating ? ' on' : '') }),
+    btn('Practice', e => menu(e.currentTarget, [
       { label: 'Metronome', icon: 'metronome', hint: 'M', fn: () => import('./tools.js').then(t => t.openTool('metronome', { score: sc })) },
       { label: 'Tuner', icon: 'tuner', hint: 'T', fn: () => import('./tools.js').then(t => t.openTool('tuner')) },
       { label: 'Drone', icon: 'drone', fn: () => import('./tools.js').then(t => t.openTool('drone', { score: sc })) },
@@ -795,8 +801,8 @@ export function updateChrome() {
       { label: 'Journal Entry…', icon: 'book', fn: () => import('./journal.js').then(m => m.openJournalPanel(sc)) },
       { label: 'Reference Video', icon: 'play', fn: () => import('./discover.js').then(d => d.openVideo(sc)) },
       { label: 'Practice Timer', icon: 'clock', fn: () => import('./tools.js').then(t => t.openTool('timer', { score: sc })) },
-    ]), { icon: 'tuner', iconOnly: true, class: 'ghost' }),
-    btn('Display', () => displayOptions(), { icon: 'display', iconOnly: true, class: 'ghost' }),
+    ]), { icon: 'tuner', label: 'Practice', class: 'ghost sm lbl' }),
+    btn('Display', () => displayOptions(), { icon: 'display', label: 'Display', class: 'ghost sm lbl' }),
     btn('Tools', e => toolsMenu(e.currentTarget), { icon: 'more', iconOnly: true, class: 'ghost' }));
 }
 
@@ -1137,7 +1143,6 @@ function toolsMenu(anchor) {
   const narrow = [
     hidden('Library') ? { label: 'Search Library…', icon: 'search', fn: () => quickSwitcher() } : null,
     hidden('Flag page') ? { label: flagged ? 'Unflag Page' : 'Flag Page', icon: 'flag', hint: 'F', fn: () => toggleFlag() } : null,
-    hidden('Metronome') ? { label: 'Metronome', icon: 'metronome', hint: 'M', fn: () => import('./tools.js').then(t => t.openTool('metronome', { score: sc })) } : null,
   ].filter(Boolean);
   menu(anchor, [
     ...narrow, ...(narrow.length ? ['-'] : []),
