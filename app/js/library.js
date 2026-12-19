@@ -197,7 +197,7 @@ export function scoreMenu(anchor, s, ctx = {}) {
     { label: 'Move to Folder…', icon: 'folder', fn: () => moveScores([s.id]) },
     { label: 'Also Show In Folder…', icon: 'link', hint: 'alias', fn: () => aliasScores([s.id]) },
     { label: 'Add to Setlist…', icon: 'setlist', fn: () => addScoresToSetlist([s.id]) },
-    { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'score', ref: s.id, title: s.title }) },
+    { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'score', ref: s.id, title: s.title }) },
     '-',
     { label: 'Transpose for…', icon: 'music', hint: s.source?.kind === 'musicxml' ? 'new copy' : 'convert first', fn: () => transposeDialog(s) },
     { label: 'Clone', icon: 'copy', fn: () => cloneScore(s) },
@@ -384,7 +384,7 @@ export async function pin(p) {
   const pins = state.settings.pins || [];
   if (pins.some(x => x.type === p.type && x.ref === p.ref)) return toast('Already pinned');
   await setSetting('pins', [...pins, p]);
-  toast('Pinned to Home: ' + p.title);
+  toast('Pinned to the sidebar and Home: ' + p.title);
 }
 export async function unpin(i) { const a = [...state.settings.pins]; a.splice(i, 1); await setSetting('pins', a); }
 function pinPicker() {
@@ -395,7 +395,7 @@ function pinPicker() {
     '-',
     ...Array.from(state.hubs.values()).map(hb => ({ label: hb.name, icon: 'hub', fn: () => pin({ type: 'hub', ref: hb.id, title: hb.name }) })),
   ];
-  menu(null, items.length > 2 ? items : [{ label: 'No folders or setlists yet', disabled: true }], { title: 'Pin a hub' });
+  menu(null, items.length > 2 ? items : [{ label: 'No folders or setlists yet', disabled: true }], { title: 'Pin to the sidebar' });
 }
 
 function renderAll(content, top) {
@@ -483,7 +483,7 @@ export function folderMenu(anchor, f) {
   menu(anchor, [
     { label: 'Open', icon: 'folder', fn: () => go({ name: 'folder', path: f }) },
     { label: 'Play All as Setlist', icon: 'play', fn: () => { const l = M.sortScores(M.scoresIn(f, true), 'title'); l.length && openScore(l[0].id, { list: l.map(s => s.id), listTitle: baseName(f), playAll: true }); } },
-    { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'folder', ref: f, title: baseName(f) }) },
+    { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'folder', ref: f, title: baseName(f) }) },
     { label: 'Add Folder to Setlist…', icon: 'setlist', hint: 'stays in sync', fn: () => pickSetlist(async sl => { await M.addToSetlist(sl, [{ type: 'folder', id: f, recursive: true }]); toast('Folder linked into ' + sl.title); }) },
     { label: 'Rename / Move…', icon: 'text', fn: async () => { const n = await promptDlg('Folder path', { value: f, check: v => !cleanPath(v) ? (v.trim() ? 'There’s no name in that, only slashes.' : 'No folder path entered.') : cleanPath(v) !== f && isUnder(v, f) ? 'That path is inside this folder; a folder can’t move into itself.' : '' }); if (n && cleanPath(n) !== f) { await M.renameFolder(f, n); go({ name: 'folder', path: cleanPath(n) }, { replace: true }); } } },
     { label: 'Color', icon: 'sun', fn: () => menu(anchor, Object.entries(LABEL_COLORS).map(([n, c]) => ({ label: n, fn: async () => saveFolder({ ...(state.folders.get(f) || { path: f }), color: c }) }))) },
@@ -598,7 +598,7 @@ function setlistMenu(anchor, sl) {
     { label: 'Set Date / Venue…', icon: 'clock', fn: async () => { const t = await promptDlg('Date, venue or note', { value: sl.date || '' }); if (t != null) { sl.date = t; await saveSetlist(sl); } } },
     { label: 'Duplicate', icon: 'copy', fn: async () => { const c = { ...structuredClone(sl), id: uid('l_'), title: sl.title + ' copy' }; await saveSetlist(c); } },
     { label: sl.pinnedSidebar ? 'Remove from Sidebar' : 'Show in Sidebar', icon: 'menu', fn: async () => { sl.pinnedSidebar = !sl.pinnedSidebar; await saveSetlist(sl); } },
-    { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'setlist', ref: sl.id, title: sl.title }) },
+    { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'setlist', ref: sl.id, title: sl.title }) },
     sl.smart ? { label: 'Edit Rules', icon: 'smart', fn: () => editSmart(sl) } : { label: 'Convert Smart → Fixed', icon: 'smart', disabled: true },
     { label: 'Export / Share…', icon: 'share', fn: () => import('./export.js').then(m => m.exportSetlistSheet(sl)) },
     { label: 'Delete Setlist', icon: 'trash', danger: true, fn: async () => { if (await confirmDlg(`Delete setlist “${sl.title}”? Scores are not deleted.`, { ok: 'Delete', danger: true })) { state.setlists.delete(sl.id); await db.del('setlists', sl.id); notify('setlists'); if (app.route.id === sl.id) go({ name: 'setlists' }, { replace: true }); } } },
@@ -734,7 +734,7 @@ function bookmarkList(bms) {
       { label: 'Edit Pages / Info', icon: 'info', fn: () => import('./viewer.js').then(v => v.editBookmark(b)) },
       { label: 'Add to Setlist…', icon: 'setlist', fn: () => pickSetlist(sl => M.addToSetlist(sl, [{ type: 'bookmark', id: b.id }])) },
       { label: 'Show in Folder…', icon: 'folder', fn: () => pickFolder('Show bookmark in folder', async f => { b.path = f; await saveBookmark(b); }) },
-      { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'bookmark', ref: b.id, title: b.title }) },
+      { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'bookmark', ref: b.id, title: b.title }) },
       { label: 'Delete', icon: 'trash', danger: true, fn: async () => { state.bookmarks.delete(b.id); await db.del('bookmarks', b.id); notify('bookmarks'); } },
     ], { title: b.title });
     el.addEventListener('contextmenu', e => { e.preventDefault(); bm(); });
@@ -774,7 +774,7 @@ function renderCategory(content, top, r) {
       r.field === 'labels' ? h('span', { class: 'dot', style: { background: LABEL_COLORS[v] || hashColor(v) } }) : icon(r.field === 'composers' ? 'music' : 'tag', 20),
       h('div', { class: 'grow ttl' }, v), h('span', { class: 'muted' }, n));
     const m = () => menu(el, [
-      { label: 'Pin as Hub', icon: 'pin', fn: () => pin({ type: 'category', field: r.field, ref: v, title: v }) },
+      { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'category', field: r.field, ref: v, title: v }) },
       { label: 'Rename Everywhere', icon: 'text', fn: async () => { const t = await promptDlg('Rename', { value: v }); if (t && t !== v) for (const s of M.scoresWith(r.field, v)) { if (Array.isArray(s[r.field])) s[r.field] = s[r.field].map(x => x === v ? t : x); else s[r.field] = t; await saveScore(s); } } },
       { label: 'Make Folder From This', icon: 'folder', hint: 'aliases', fn: async () => { const base = await promptDlg('Create folder of aliases', { value: `By ${title.replace(/s$/, '')}/${v}` }); if (base) { for (const s of M.scoresWith(r.field, v)) { s.aliases = [...new Set([...(s.aliases || []), cleanPath(base)])]; await saveScore(s); } toast('Folder created — scores stay in their original folders too'); } } },
     ]);
@@ -1086,7 +1086,7 @@ function renderImport(content, top, r) {
     h('div', { class: 'section-h' }, 'Everything else'),
     h('div', { class: 'row gap wrap' }, btn('Open Import Options', () => importSheet(''), { icon: 'import', class: 'primary' }), btn('Google Drive', () => go({ name: 'drive' }), { icon: 'drive' }), btn('Restore a Standlight Backup', () => go({ name: 'backup' }), { icon: 'cloud' })),
     h('div', { class: 'section-h' }, 'Folder structure'),
-    h('p', { class: 'small muted' }, 'Standlight keeps real folder paths like Violin › Etudes › Kreutzer. When you import a folder or a .zip, every subfolder becomes a folder in your library. A score can live in one folder and also appear in others (aliases), so “Violin/Etudes/Kreutzer No. 2” can also show under “Violin/By Composer/Kreutzer” or “Violin/By Edition/Galamian” without a copy. Any folder can be played straight through like a setlist, linked live into a setlist, pinned as a hub, or shared as a hub with your group.'));
+    h('p', { class: 'small muted' }, 'Standlight keeps real folder paths like Violin › Etudes › Kreutzer. When you import a folder or a .zip, every subfolder becomes a folder in your library. A score can live in one folder and also appear in others (aliases), so “Violin/Etudes/Kreutzer No. 2” can also show under “Violin/By Composer/Kreutzer” or “Violin/By Edition/Galamian” without a copy. Any folder can be played straight through like a setlist, linked live into a setlist, pinned to the sidebar, or shared with your group.'));
 }
 
 function empty(ic, title, text, action) {

@@ -43,7 +43,7 @@ export async function renderHub(content, top, r) {
   const L = await import('./library.js');
   if (!hb) return import('./app.js').then(a => a.go({ name: 'hubs' }, { replace: true }));
   L.topbar(top, { title: hb.name, actions: [btn('Sync now', () => syncHub(hb, true), { icon: 'sync', class: 'sm primary' }), btn('More', e => menu(e.currentTarget, [
-    { label: 'Pin as Hub', icon: 'pin', fn: () => L.pin({ type: 'hub', ref: hb.id, title: hb.name }) },
+    { label: 'Pin to Sidebar', icon: 'pin', fn: () => L.pin({ type: 'hub', ref: hb.id, title: hb.name }) },
     { label: 'Open Folder', icon: 'folder', fn: () => import('./app.js').then(a => a.go({ name: 'folder', path: hubFolder(hb) })) },
     { label: hb.auto === false ? 'Turn On Auto-sync' : 'Turn Off Auto-sync', icon: 'clock', fn: async () => { hb.auto = hb.auto === false; await saveHub(hb); } },
     { label: 'Copy Link', icon: 'link', fn: () => navigator.clipboard.writeText(hb.url).then(() => toast('Link copied')) },

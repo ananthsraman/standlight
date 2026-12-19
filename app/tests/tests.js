@@ -1544,6 +1544,17 @@ test('Keyboard only: tiles, rows and sidebar items can be focused and opened wit
     // every sidebar entry with text can be reached
     const unreachable = [...document.querySelectorAll('#sidebar .sb-item')].filter(e => e.offsetParent && e.tabIndex < 0).map(e => e.textContent.trim());
     eq(unreachable, [], 'sidebar items reachable');
+    // the sidebar is shorter: Composers…Status fold away and remember it; Import sits with the other ways to get music
+    const titles = [...document.querySelectorAll('#sidebar .sb-title')].map(e => e.textContent.trim());
+    assert(titles.includes('Get Music') && !titles.includes('Find Music') && !titles.includes('Pinned Hubs'), 'sidebar sections: ' + titles);
+    const more = () => document.querySelector('#sidebar details.sb-more');
+    localStorage.setItem('fs.sbMore', '0'); A.renderSidebar();
+    assert(more() && !more().open && more().querySelector('summary').tabIndex === 0, 'the fold starts closed and can be reached with Tab');
+    eq([...more().querySelectorAll('.sb-item:not(summary)')].map(e => e.textContent.trim()), ['Composers', 'Genres', 'Tags', 'Keys', 'Status']);
+    more().open = true; await sleep(50); A.renderSidebar(); assert(more().open, 'an opened fold stays open');
+    localStorage.setItem('fs.sbMore', '0'); A.go({ name: 'category', field: 'key' }); await sleep(300);
+    assert(more().open, 'the fold opens when one of its pages is open');
+    localStorage.removeItem('fs.sbMore');
     // focus ring is visible for keyboard focus
     const css = [...document.styleSheets].flatMap(ss => { try { return [...ss.cssRules].map(r => r.cssText); } catch { return []; } }).join('\n');
     assert(/:focus-visible\s*\{[^}]*outline: 2px solid/.test(css), 'a visible :focus-visible outline is defined');
