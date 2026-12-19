@@ -770,7 +770,7 @@ function renderCategory(content, top, r) {
     const m = () => menu(el, [
       { label: 'Pin to Sidebar', icon: 'pin', fn: () => pin({ type: 'category', field: r.field, ref: v, title: v }) },
       { label: 'Rename Everywhere', icon: 'text', fn: async () => { const t = await promptDlg('Rename', { value: v }); if (t && t !== v) for (const s of M.scoresWith(r.field, v)) { if (Array.isArray(s[r.field])) s[r.field] = s[r.field].map(x => x === v ? t : x); else s[r.field] = t; await saveScore(s); } } },
-      { label: 'Make Folder From This', icon: 'folder', hint: 'aliases', fn: async () => { const base = await promptDlg('Create folder of aliases', { value: `By ${title.replace(/s$/, '')}/${v}` }); if (base) { for (const s of M.scoresWith(r.field, v)) { s.aliases = [...new Set([...(s.aliases || []), cleanPath(base)])]; await saveScore(s); } toast('Folder created — scores stay in their original folders too'); } } },
+      { label: 'Make Folder From This', icon: 'folder', hint: 'no copies', fn: async () => { const base = await promptDlg('New folder showing these scores (no copies)', { value: `By ${title.replace(/s$/, '')}/${v}` }); if (base) { for (const s of M.scoresWith(r.field, v)) { s.aliases = [...new Set([...(s.aliases || []), cleanPath(base)])]; await saveScore(s); } toast('Folder created — scores stay in their original folders too'); } } },
     ]);
     el.addEventListener('contextmenu', e => { e.preventDefault(); m(); }); longPress(el, m);
     return el;
@@ -1049,7 +1049,7 @@ export function importSheet(dest = '', opts = {}) {
     // The four ways most people start are in view; the rest, and the options, are one tap away under More Ways
     h('div', { class: 'group' },
       opt('pages', 'Files', 'PDFs, images, zip files, forScore files and backups, from iCloud, Google Drive, Dropbox or USB', async () => go_(await pickFiles({ accept: ACCEPT_ALL }))),
-      opt('zap', 'Switch from forScore', 'Bring your library, metadata and setlists over', () => { s.close(); opts.beforeLeave?.(); go({ name: 'import', tab: 'forscore' }); }),
+      opt('zap', 'Switch from forScore', 'Bring your library, titles, composers, tags and setlists over', () => { s.close(); opts.beforeLeave?.(); go({ name: 'import', tab: 'forscore' }); }),
       opt('camera', 'Scan With Camera', 'Photograph pages; they become one PDF', () => { s.close(); import('./pages.js').then(m => m.scanFlow(dest)); }),
       opt('globe', 'Find Music', 'Search OpenScore, Mutopia, IMSLP and CPDL', () => { s.close(); opts.beforeLeave?.(); go({ name: 'imslp' }); })),
     h('details', { class: 'import-more' },
