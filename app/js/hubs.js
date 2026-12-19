@@ -31,7 +31,7 @@ export async function renderHubs(content, top) {
     h('div', { class: 'section-h' }, 'Share your own folder'),
     h('p', { class: 'small muted' }, 'Pick a folder; Standlight puts it in your Google Drive and gives you a link to send. Scores you add or change later reach everyone who joined. (Also on any folder: long-press › Share Folder.)'),
     btn('Share a Folder…', () => L.pickFolder('Folder to share', f => hubSetup(f)), { icon: 'export' }),
-    h('p', { class: 'small muted' }, 'Already keep your PDFs in a shared Google Drive, Dropbox or OneDrive folder? Its folder link works as a hub link too. Dropbox and OneDrive need a one-time free key: Settings › Dropbox & OneDrive.'));}
+    h('p', { class: 'small muted' }, 'Already keep your PDFs in a shared Google Drive, Dropbox or OneDrive folder? Its folder link works as a hub link too. Dropbox and OneDrive need a one-time free key: Settings › Advanced › Dropbox & OneDrive.'));}
 
 // Names that are object internals in JavaScript; a hub item or setlist entry with one of these is ignored
 const RESERVED = /^(__proto__|constructor|prototype)$/;
@@ -245,7 +245,7 @@ export function shareFolderFlow(folder) {
 /** Settings, scrolled to the Google Drive part (the Client ID box), so it isn't a hunt down the page. */
 export async function openDriveSetup() {
   (await import('./app.js')).go({ name: 'settings' });
-  for (let i = 0; i < 40; i++) { const el = document.querySelector('input[placeholder$=".apps.googleusercontent.com"]'); if (el) return el.closest('section')?.scrollIntoView({ block: 'start' }); await new Promise(r => setTimeout(r, 50)); }
+  for (let i = 0; i < 40; i++) { const el = document.querySelector('input[placeholder$=".apps.googleusercontent.com"]'); if (el) { const d = el.closest('details'); if (d) d.open = true; return el.closest('section')?.scrollIntoView({ block: 'start' }); } await new Promise(r => setTimeout(r, 50)); }
 }
 // Kept for links from older menus
 export const publishHubFlow = folder => hubSetup(folder);
@@ -267,7 +267,7 @@ export function hubSetup(folder) {
       ? h('p', { class: 'small muted' }, `The ${count(scores.length, 'score')} go into a folder in your Google Drive that anyone with the link can view. You get the link to send.`)
       : h('div', { class: 'banner warn' }, icon('drive'), h('div', {},
           h('b', {}, 'Google Drive isn’t connected to Standlight yet. '),
-          'A hub is published to a folder in your Google Drive. Connecting Drive is a one-time setup: a free Client ID from Google Cloud, about 5 minutes, in Settings › Google Drive.',
+          'A hub is published to a folder in your Google Drive. Connecting Drive is a one-time setup: a free Client ID from Google Cloud, about 5 minutes, in Settings › Advanced › Google Drive.',
           h('div', { class: 'row gap', style: { marginTop: '8px' } }, fk(btn('Open Google Drive Setup', () => { sh.close(); openDriveSetup(); }, { class: 'sm' }), 'setup')))),
     h('div', { class: 'row end gap' }, btn('Cancel', () => sh.close()),
       fk(btn('Publish to Google Drive', async () => { const o = opts(); sh.close(); const files = await buildHubFiles(folder, o); if (files) publishToDrive(o.name, files); }, { class: 'primary', icon: 'drive' }), 'publish', !driveReady)),

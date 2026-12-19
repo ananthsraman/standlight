@@ -41,22 +41,13 @@ export async function renderSettings(content, top) {
       toggle('halfPage', 'Half-page turns', 'The top half turns first, so the next system is already showing while you read the bottom half'),
       toggle('scrollMode', 'Continuous vertical scrolling', 'Pages flow like a web page instead of turning'),
       toggle('nextPreview', 'Next-page preview', 'When showing one page at a time, the first line of the next page sits in a strip under the current one, so you can read ahead before turning'),
-      choice('pedalDebounce', 'Double-turn guard (pedals & keys)', [[0, 'Off'], [250, 'Short (¼ s)'], [350, 'Normal (⅓ s)'], [600, 'Long (½ s+)']], 'Stops a bouncy or held pedal from skipping two pages', true),
       toggle('keepAwake', 'Keep screen awake while reading'),
       toggle('performanceMode', 'Performance mode for setlists', 'Off by default. When on, playing a setlist turns on Stage Lock, keeps the screen awake, hides messages and practice overlays, and shows the next piece on the last page. You can also use Perform on any setlist.'),
-      toggle('stageLock', 'Stage lock', 'For performances: page turns still work, but menus, markings, zoom and closing are locked. Press and hold the page to unlock.'),
-      choice('faceTurns', 'Face gestures', [['off', 'Off'], ['wink', 'Wink: right eye forward, left eye back'], ['head', 'Head turn: right forward, left back']], 'Turns pages hands-free with the front camera. The face is read on this device by a built-in model; camera frames are not stored or sent, and are shown only as the preview in Try face gestures. The camera is on only while a score is open (with a label in the reader) or Try face gestures is showing. The model (about 3 MB) downloads the first time this is used.'),
-      choice('faceSensitivity', 'Face gesture sensitivity', [['standard', 'Standard'], ['high', 'More sensitive']], 'More sensitive needs a slightly smaller wink or head turn. A gesture still has to be held for a moment, and the face has to return to normal before the next one.'),
-      h('div', { class: 'gi click', onclick: () => import('./faceturn.js').then(F => F.tryFaceGestures()) }, icon('camera', 22), h('div', { class: 'grow' }, h('div', {}, 'Try face gestures'), h('div', { class: 'small muted' }, 'Shows each wink or head turn as it is seen, without turning pages.')), icon('fwd', 16)),
-      midiRow(),
       h('div', { class: 'gi click', onclick: pedalSetup }, icon('keyboard', 22), h('div', { class: 'grow' }, h('div', {}, 'Bluetooth pedals & keyboard'), h('div', { class: 'small muted' }, `Next: ${fmtKeys(s.pedalKeys.next)} · Back: ${fmtKeys(s.pedalKeys.prev)}`)), icon('fwd', 16)),
     ]),
     group('Annotation', [
       toggle('pencilAnnotates', 'Apple Pencil starts annotating', 'Writing on the page with a Pencil opens the pen tools and draws the stroke. Off: only the pen button opens them. Not while Stage Lock is on.'),
       toggle('pencilOnly', 'Apple Pencil draws, fingers turn pages', 'Fingers draw until a Pencil is used; after that, fingers turn pages and pan. Off: fingers always draw while annotating.'),
-      pencilLogRow(),
-      h('div', { class: 'gi click', onclick: async () => { await setSetting('presets', null); toast('Pen presets reset'); } }, icon('pen', 22), h('div', { class: 'grow' }, 'Reset pen presets to defaults')),
-      h('div', { class: 'gi click', onclick: async () => { if (await confirmDlg('Delete all custom stamps?', { danger: true, ok: 'Delete' })) { await setSetting('customStamps', []); toast('Custom stamps removed'); } } }, icon('stamp', 22), h('div', { class: 'grow' }, `Custom stamps (${s.customStamps.length})`, h('div', { class: 'small muted' }, 'Make one by selecting any drawing and tapping “Make Stamp”')), h('span', { class: 'small muted' }, 'Clear')),
     ]),
     group('Practice & Tools', [
       toggle('trackPractice', 'Track practice time', 'Counts time while a score is on screen; powers the Dashboard and goals. Stays on this device.'),
@@ -65,30 +56,11 @@ export async function renderSettings(content, top) {
     ]),
     group('Import', [
       toggle('autoCropOnImport', 'Trim white margins on import', 'Music appears larger on screen. Non-destructive — undo per page in Crop.'),
-      text('corsProxy', 'Web download helper (optional)', 'Some websites block apps from downloading their files. A CORS proxy prefix such as https://corsproxy.io/? lets “Import from link” reach them. Leave blank if unsure.', 'https://…'),
-    ]),
-    group('Google Drive', [
-      h('div', { class: 'gi', style: { display: 'block' } }, h('div', { class: 'small' },
-        'You never need this to use Drive: in any import or backup sheet choose ', h('b', {}, 'Files › Google Drive'), ' (install the Google Drive app once). ',
-        'Setting up the direct connection below lets Standlight browse your whole Drive, import entire folder trees with their paths, back up straight to Drive and publish Shared Hubs.'),
-        btn('How do I get these? (5 minutes, free)', driveHelp, { class: 'sm', icon: 'info' })),
-      text('driveClientId', 'OAuth Client ID', 'Ends in .apps.googleusercontent.com', 'xxxxxxxx.apps.googleusercontent.com'),
-      text('driveApiKey', 'API key (optional)', BUILTIN_DRIVE_API_KEY ? 'Joining public Drive hubs already works without one; a key here is used instead of the built-in one' : 'Lets you subscribe to public shared Drive folders without signing in', 'AIza…'),
-    ]),
-    group('Dropbox & OneDrive (Shared Hubs)', [
-      h('div', { class: 'gi', style: { display: 'block' } }, h('div', { class: 'small' },
-        'Subscribe to a teacher’s or ensemble’s shared Dropbox or OneDrive folder as a Shared Hub: new parts arrive and corrections update automatically, and your markings stay. Each needs a free one-time key (about 5 minutes). Your sign-in is kept only while the app is open, never saved.'),
-        h('div', { class: 'row gap wrap', style: { marginTop: '8px' } }, btn('Dropbox: how do I get this?', dropboxHelp, { class: 'sm', icon: 'info' }), btn('OneDrive: how do I get this?', onedriveHelp, { class: 'sm', icon: 'info' }))),
-      text('dropboxAppKey', 'Dropbox app key', 'From dropbox.com/developers › your app › Settings', 'e.g. a1b2c3d4e5f6g7h'),
-      text('onedriveClientId', 'OneDrive (Microsoft) client ID', 'Application (client) ID from your app registration', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'),
     ]),
     group('Storage', [
       h('div', { class: 'gi' }, icon('usb', 22), h('div', { class: 'grow' }, `Using ${est ? fmtBytes(est.usage) : '?'}${est?.quota ? ' of ' + fmtBytes(est.quota) + ' available' : ''}`, h('div', { class: 'small muted' }, persisted ? 'Persistent: the browser won’t clear your library to free up space.' : 'Not persistent: the browser may clear the library to free up space. Apps added to the Home Screen can be protected.')),
         persisted ? null : btn('Protect', async () => { const ok = await requestPersistence(); toast(ok ? 'Storage protected' : 'The browser didn’t grant protected storage. Apps added to the Home Screen usually get it.', 5000); L.rerender(); }, { class: 'sm' })),
       h('div', { class: 'gi click', onclick: () => import('./app.js').then(a => a.go({ name: 'backup' })) }, icon('cloud', 22), h('div', { class: 'grow' }, 'Backup & Restore'), icon('fwd', 16)),
-      h('div', { class: 'gi click', onclick: () => import('./dupes.js').then(m => m.duplicatesSheet()) }, icon('copy', 22), h('div', { class: 'grow' }, 'Find duplicate scores', h('div', { class: 'small muted' }, 'Merge identical copies into one score that still appears in every folder'))),
-      h('div', { class: 'gi click', onclick: clearCaches }, icon('sync', 22), h('div', { class: 'grow' }, 'Rebuild thumbnails', h('div', { class: 'small muted' }, 'If covers look wrong after editing pages'))),
-      h('div', { class: 'gi click danger', onclick: eraseAll }, icon('trash', 22), h('div', { class: 'grow' }, 'Erase everything', h('div', { class: 'small muted' }, 'Deletes the whole library from this device.'))),
     ]),
     group('About & Install', [
       h('div', { class: 'gi', style: { display: 'block' } },
@@ -101,12 +73,53 @@ export async function renderSettings(content, top) {
         h('div', { class: 'row gap', style: { marginTop: '10px', flexWrap: 'wrap' } },
           btn('Take the tour', () => import('./tour.js').then(m => m.startTour()), { class: 'sm', icon: 'play' }),
           btn('Keyboard shortcuts', shortcuts, { class: 'sm', icon: 'keyboard' }),
-          btn('Check for update', () => checkForUpdate(), { class: 'sm', icon: 'sync' }),
-          btn('Reset all settings', async () => { if (await confirmDlg('Reset every setting to default? Your music, setlists and annotations are not touched.', { ok: 'Reset' })) { for (const k of Object.keys(DEFAULT_SETTINGS)) if (!['pins', 'recent', 'customStamps', 'lastBackup', 'driveClientId', 'driveApiKey', 'recordings'].includes(k)) await setSetting(k, structuredClone(DEFAULT_SETTINGS[k])); toast('Settings reset'); } }, { class: 'sm' })))
-    ]));
+          btn('Check for update', () => checkForUpdate(), { class: 'sm', icon: 'sync' })))
+      ]),
+    h('details', { class: 'settings-advanced' }, h('summary', { class: 'group-title', role: 'heading', 'aria-level': 2 }, 'Advanced'),
+      h('p', { class: 'small muted' }, 'Fine-tuning for pedals, Stage Lock, face gestures and MIDI; Pencil troubleshooting; keys for connecting Google Drive, Dropbox and OneDrive; and tools for repairing or erasing the library.'),
+      group('Page turning: more', [
+        choice('pedalDebounce', 'Double-turn guard (pedals & keys)', [[0, 'Off'], [250, 'Short (¼ s)'], [350, 'Normal (⅓ s)'], [600, 'Long (½ s+)']], 'Stops a bouncy or held pedal from skipping two pages', true),
+        toggle('stageLock', 'Stage lock', 'For performances: page turns still work, but menus, markings, zoom and closing are locked. Press and hold the page to unlock.'),
+        choice('faceTurns', 'Face gestures', [['off', 'Off'], ['wink', 'Wink: right eye forward, left eye back'], ['head', 'Head turn: right forward, left back']], 'Turns pages hands-free with the front camera. The face is read on this device by a built-in model; camera frames are not stored or sent, and are shown only as the preview in Try face gestures. The camera is on only while a score is open (with a label in the reader) or Try face gestures is showing. The model (about 3 MB) downloads the first time this is used.'),
+        choice('faceSensitivity', 'Face gesture sensitivity', [['standard', 'Standard'], ['high', 'More sensitive']], 'More sensitive needs a slightly smaller wink or head turn. A gesture still has to be held for a moment, and the face has to return to normal before the next one.'),
+        h('div', { class: 'gi click', onclick: () => import('./faceturn.js').then(F => F.tryFaceGestures()) }, icon('camera', 22), h('div', { class: 'grow' }, h('div', {}, 'Try face gestures'), h('div', { class: 'small muted' }, 'Shows each wink or head turn as it is seen, without turning pages.')), icon('fwd', 16)),
+        midiRow(),
+      ]),
+      group('Annotation: more', [
+        pencilLogRow(),
+        h('div', { class: 'gi click', onclick: async () => { await setSetting('presets', null); toast('Pen presets reset'); } }, icon('pen', 22), h('div', { class: 'grow' }, 'Reset pen presets to defaults')),
+        h('div', { class: 'gi click', onclick: async () => { if (await confirmDlg('Delete all custom stamps?', { danger: true, ok: 'Delete' })) { await setSetting('customStamps', []); toast('Custom stamps removed'); } } }, icon('stamp', 22), h('div', { class: 'grow' }, `Custom stamps (${s.customStamps.length})`, h('div', { class: 'small muted' }, 'Make one by selecting any drawing and tapping “Make Stamp”')), h('span', { class: 'small muted' }, 'Clear')),
+      ]),
+      group('Web downloads', [
+        text('corsProxy', 'Web download helper (optional)', 'Some websites block apps from downloading their files. A CORS proxy prefix such as https://corsproxy.io/? lets “Import from link” reach them. Leave blank if unsure.', 'https://…'),
+      ]),
+      group('Google Drive', [
+        h('div', { class: 'gi', style: { display: 'block' } }, h('div', { class: 'small' },
+          'You never need this to use Drive: in any import or backup sheet choose ', h('b', {}, 'Files › Google Drive'), ' (install the Google Drive app once). ',
+          'Setting up the direct connection below lets Standlight browse your whole Drive, import entire folder trees with their paths, back up straight to Drive and publish Shared Hubs.'),
+          btn('How do I get these? (5 minutes, free)', driveHelp, { class: 'sm', icon: 'info' })),
+        text('driveClientId', 'OAuth Client ID', 'Ends in .apps.googleusercontent.com', 'xxxxxxxx.apps.googleusercontent.com'),
+        text('driveApiKey', 'API key (optional)', BUILTIN_DRIVE_API_KEY ? 'Joining public Drive hubs already works without one; a key here is used instead of the built-in one' : 'Lets you subscribe to public shared Drive folders without signing in', 'AIza…'),
+      ]),
+      group('Dropbox & OneDrive (Shared Hubs)', [
+        h('div', { class: 'gi', style: { display: 'block' } }, h('div', { class: 'small' },
+          'Subscribe to a teacher’s or ensemble’s shared Dropbox or OneDrive folder as a Shared Hub: new parts arrive and corrections update automatically, and your markings stay. Each needs a free one-time key (about 5 minutes). Your sign-in is kept only while the app is open, never saved.'),
+          h('div', { class: 'row gap wrap', style: { marginTop: '8px' } }, btn('Dropbox: how do I get this?', dropboxHelp, { class: 'sm', icon: 'info' }), btn('OneDrive: how do I get this?', onedriveHelp, { class: 'sm', icon: 'info' }))),
+        text('dropboxAppKey', 'Dropbox app key', 'From dropbox.com/developers › your app › Settings', 'e.g. a1b2c3d4e5f6g7h'),
+        text('onedriveClientId', 'OneDrive (Microsoft) client ID', 'Application (client) ID from your app registration', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'),
+      ]),
+      group('Repair & reset', [
+        h('div', { class: 'gi click', onclick: () => import('./dupes.js').then(m => m.duplicatesSheet()) }, icon('copy', 22), h('div', { class: 'grow' }, 'Find duplicate scores', h('div', { class: 'small muted' }, 'Merge identical copies into one score that still appears in every folder'))),
+        h('div', { class: 'gi click', onclick: clearCaches }, icon('sync', 22), h('div', { class: 'grow' }, 'Rebuild thumbnails', h('div', { class: 'small muted' }, 'If covers look wrong after editing pages'))),
+        h('div', { class: 'gi click danger', onclick: eraseAll }, icon('trash', 22), h('div', { class: 'grow' }, 'Erase everything', h('div', { class: 'small muted' }, 'Deletes the whole library from this device.'))),
+        h('div', { class: 'gi', style: { flexWrap: 'wrap', gap: '8px' } }, h('div', { class: 'grow' }, 'Reset all settings', h('div', { class: 'small muted' }, 'Every setting back to its default. Your music, setlists and markings are not touched.')), btn('Reset all settings', async () => { if (await confirmDlg('Reset every setting to default? Your music, setlists and annotations are not touched.', { ok: 'Reset' })) { for (const k of Object.keys(DEFAULT_SETTINGS)) if (!['pins', 'recent', 'customStamps', 'lastBackup', 'driveClientId', 'driveApiKey', 'recordings'].includes(k)) await setSetting(k, structuredClone(DEFAULT_SETTINGS[k])); toast('Settings reset'); } }, { class: 'sm' })),
+      ]),
+    ));
   find.oninput = () => {
     const q = find.value.toLowerCase();
-    for (const g of body.children) { let any = false; for (const r of g.querySelectorAll('.gi')) { const m = !q || r.textContent.toLowerCase().includes(q); r.style.display = m ? '' : 'none'; any ||= m; } g.style.display = any ? '' : 'none'; }
+    const adv = body.querySelector('.settings-advanced'); if (adv) { if (q && !('was' in adv.dataset)) adv.dataset.was = adv.open ? '1' : ''; if (!q && 'was' in adv.dataset) { adv.open = !!adv.dataset.was; delete adv.dataset.was; } }
+    for (const g of body.querySelectorAll('section')) { let any = false; for (const r of g.querySelectorAll('.gi')) { const m = !q || r.textContent.toLowerCase().includes(q); r.style.display = m ? '' : 'none'; any ||= m; } g.style.display = any ? '' : 'none'; }
+    if (adv && q) adv.open = [...adv.querySelectorAll('section')].some(g => g.style.display !== 'none'); // a match in Advanced opens it
   };
   content.replaceChildren(find, body);
 }
@@ -188,7 +201,7 @@ function driveHelp() {
       h('li', {}, 'APIs & Services › Library › enable ', h('b', {}, 'Google Drive API'), '.'),
       h('li', {}, 'OAuth consent screen › External › fill in the app name and your email › add yourself as a Test user.'),
       h('li', {}, 'Credentials › Create credentials › ', h('b', {}, 'OAuth client ID'), ' › Web application. Under “Authorized JavaScript origins” add:', h('div', { class: 'code' }, origin)),
-      h('li', {}, 'Copy the Client ID into Settings › Google Drive.'),
+      h('li', {}, 'Copy the Client ID into Settings › Advanced › Google Drive.'),
       h('li', {}, 'Optional: Credentials › Create credentials › API key (restrict it to the Drive API) for subscribing to public hub folders.')),
     h('p', { class: 'muted' }, 'Share the same Client ID with your ensemble so everyone can subscribe to hubs — or have one person set it up and send it round.')), { size: 'medium' });
 }

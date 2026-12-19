@@ -1,6 +1,6 @@
 // Google Drive: browse and import files or whole folder trees (keeping paths), back up directly,
 // publish/sync hubs. Uses Google Identity Services (OAuth token) + Drive REST v3.
-// Needs a free OAuth Client ID (and API key for public hubs) — see Settings › Google Drive.
+// Needs a free OAuth Client ID (and API key for public hubs) — see Settings › Advanced › Google Drive.
 import { state, setSetting, scoreFileIds } from './db.js';
 import { h, icon, btn, toast, sheet, promptDlg, joinPath, cleanPath, BUILTIN_DRIVE_API_KEY } from './util.js';
 import { addPdf, importItems, progressUI } from './importer.js';
@@ -18,7 +18,7 @@ function loadGis() {
 }
 export async function signIn(prompt = '') {
   if (token && Date.now() < tokenExp - 60000) return token;
-  if (!state.settings.driveClientId) throw new Error('Google Drive isn’t set up yet (Settings › Google Drive)');
+  if (!state.settings.driveClientId) throw new Error('Google Drive isn’t set up yet (Settings › Advanced › Google Drive)');
   await loadGis();
   return new Promise((res, rej) => {
     const client = window.google.accounts.oauth2.initTokenClient({
@@ -68,7 +68,7 @@ export async function listPublicTree(folderId) {
   const auth = !!token;
   if (!auth && !driveApiKey()) {
     // No key to read a public folder with: signing in works if Google sign-in is set up; otherwise say what is missing
-    if (!state.settings.driveClientId) throw new Error('Reading a shared Google Drive folder needs a Google API key, and this copy of Standlight has none (Settings › Google Drive › API key)');
+    if (!state.settings.driveClientId) throw new Error('Reading a shared Google Drive folder needs a Google API key, and this copy of Standlight has none (Settings › Advanced › Google Drive › API key)');
     await signIn();
   }
   const meta = await api(`/files/${folderId}?fields=name&supportsAllDrives=true`, {}, !!token);
@@ -86,8 +86,8 @@ export async function renderDrive(content, top) {
       h('div', { class: 'group' },
         h('div', { class: 'gi' }, h('div', {}, h('b', {}, '1. No setup: the Files picker'), h('p', { class: 'small muted' }, 'Install the Google Drive app on your iPad. Then Import › Files (or “A Whole Folder”) shows Google Drive as a location — pick files, or a folder to keep its structure. Works today.'),
           btn('Import from Files…', () => L.importSheet(''), { class: 'primary sm' }))),
-        h('div', { class: 'gi' }, h('div', {}, h('b', {}, '2. Direct connection (browse, import whole folder trees, back up, hubs)'), h('p', { class: 'small muted' }, 'Needs a free Google Cloud OAuth Client ID (5 minutes, once). Instructions are in Settings › Google Drive and in the README.'),
-          btn('Set up in Settings', () => import('./app.js').then(a => a.go({ name: 'settings' })), { class: 'sm' })))));
+        h('div', { class: 'gi' }, h('div', {}, h('b', {}, '2. Direct connection (browse, import whole folder trees, back up, hubs)'), h('p', { class: 'small muted' }, 'Needs a free Google Cloud OAuth Client ID (5 minutes, once). Instructions are in Settings › Advanced › Google Drive and in the README.'),
+          btn('Set up in Settings', () => import('./hubs.js').then(m => m.openDriveSetup()), { class: 'sm' })))));
     return;
   }
   let stack = [{ id: 'root', name: 'My Drive' }];

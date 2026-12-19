@@ -215,6 +215,9 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); font-weight: 500; }
 .quick button .ic { color: var(--accent); }
+.settings-advanced { margin-top: 18px; }
+.settings-advanced > summary { cursor: pointer; padding: 10px 0; }
+.settings-advanced > p { margin: 0 0 8px; }
 .banner.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); align-items: flex-start; }
 .btn.big { min-height: 48px; padding: 0 22px; font-size: 1.05em; }
 .share-choice { width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; }

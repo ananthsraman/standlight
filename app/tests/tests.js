@@ -1264,7 +1264,7 @@ test('Cloud hubs: link detection, PKCE, share encoding, safe names; joining a Dr
       if (!U.BUILTIN_DRIVE_API_KEY) {
         await D.setSetting('driveClientId', '');
         let msg = ''; try { await Dr.listPublicTree('folder123'); } catch (e) { msg = e.message; }
-        assert(/needs a Google API key/.test(msg) && /Settings › Google Drive › API key/.test(msg), 'joining says a key is needed and where it goes: ' + msg);
+        assert(/needs a Google API key/.test(msg) && /Settings › Advanced › Google Drive › API key/.test(msg), 'joining says a key is needed and where it goes: ' + msg);
       }
     } finally { await D.setSetting('driveApiKey', k0 || ''); await D.setSetting('driveClientId', c0 || ''); } }
   eq(C.detectLink('https://www.dropbox.com/scl/fo/abc123/xyz?rlkey=k&dl=0'), 'dropbox'); eq(C.detectLink('https://1drv.ms/f/s!AbCd'), 'onedrive');
@@ -2419,6 +2419,12 @@ test('Check for update reports what happened; the version shows in Settings › 
   const ks = await caches.keys(), bn = Math.max(0, ...ks.map(k => +(/^sl-v(\d+)$/.exec(k)?.[1] || 0)));
   await sleep(100); eq(document.querySelector('.app-build')?.textContent || '', bn ? ` (build ${bn})` : '', 'and the build number this device has');
   assert([...document.querySelectorAll('.gi')].some(g => /Pencil log/.test(g.textContent)), 'Settings offers the Pencil log');
+  // Rarely used settings sit under Advanced, closed; Find a setting still reaches them and opens it
+  { const adv = document.querySelector('.settings-advanced'); assert(adv && !adv.open, 'Advanced starts closed');
+    for (const t of ['OAuth Client ID', 'Dropbox app key', 'Pencil log', 'Face gestures', 'Erase everything', 'Reset all settings', 'Web download helper']) assert(adv.textContent.includes(t), t + ' is under Advanced');
+    for (const t of ['App theme', 'Tap zones', 'Keep screen awake while reading', 'Backup & Restore', 'Apple Pencil starts annotating']) assert(!adv.textContent.includes(t), t + ' stays in view');
+    const find = document.querySelector('input[placeholder="Find a setting…"]'); find.value = 'client id'; find.dispatchEvent(new Event('input'));
+    assert(adv.open, 'a match under Advanced opens it'); find.value = ''; find.dispatchEvent(new Event('input')); assert(!adv.open, 'clearing the search closes it again'); }
   clear();
 });
 test('A page whose file id is missing is reported as missing, not as a database error', async () => {
