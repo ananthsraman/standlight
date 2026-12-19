@@ -55,10 +55,10 @@ export async function renderSettings(content, top) {
       choice('transpose', 'Transposing instrument', [[0, 'Concert pitch (C)'], [-2, 'B♭ (clarinet, trumpet, tenor sax)'], [-9, 'E♭ (alto sax)'], [-7, 'F (horn)'], [3, 'E♭ (bari sax, +8va)'], [-14, 'B♭ (tenor sax, 8vb)']], 'The tuner and drone show notes as written for your instrument', true),
     ]),
     group('Import', [
-      toggle('autoCropOnImport', 'Trim white margins on import', 'Music appears larger on screen. Non-destructive — undo per page in Crop.'),
+      toggle('autoCropOnImport', 'Trim white margins on import', 'Music appears larger on screen. The file itself isn’t changed; Crop undoes it page by page.'),
     ]),
     group('Storage', [
-      h('div', { class: 'gi' }, icon('usb', 22), h('div', { class: 'grow' }, `Using ${est ? fmtBytes(est.usage) : '?'}${est?.quota ? ' of ' + fmtBytes(est.quota) + ' available' : ''}`, h('div', { class: 'small muted' }, persisted ? 'Persistent: the browser won’t clear your library to free up space.' : 'Not persistent: the browser may clear the library to free up space. Apps added to the Home Screen can be protected.')),
+      h('div', { class: 'gi' }, icon('usb', 22), h('div', { class: 'grow' }, `Using ${est ? fmtBytes(est.usage) : '?'}${est?.quota ? ' of ' + fmtBytes(est.quota) + ' available' : ''}`, h('div', { class: 'small muted' }, persisted ? 'Persistent: the browser won’t clear your library to free up space.' : 'Not protected yet: the browser may clear the library to free up space. Apps added to the Home Screen can be protected.')),
         persisted ? null : btn('Protect', async () => { const ok = await requestPersistence(); toast(ok ? 'Storage protected' : 'The browser didn’t grant protected storage. Apps added to the Home Screen usually get it.', 5000); L.rerender(); }, { class: 'sm' })),
       h('div', { class: 'gi click', onclick: () => import('./app.js').then(a => a.go({ name: 'backup' })) }, icon('cloud', 22), h('div', { class: 'grow' }, 'Backup & Restore'), icon('fwd', 16)),
     ]),

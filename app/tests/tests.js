@@ -2474,6 +2474,9 @@ test('Check for update reports what happened; the version shows in Settings › 
   assert([...document.querySelectorAll('.gi')].some(g => /Pencil log/.test(g.textContent)), 'Settings offers the Pencil log');
   // Rarely used settings sit under Advanced, closed; Find a setting still reaches them and opens it
   { const adv = document.querySelector('.settings-advanced'); assert(adv && !adv.open, 'Advanced starts closed');
+    // plain words in the everyday part of Settings: no developer terms outside Advanced
+    const plain = [...document.querySelector('#content').querySelectorAll('.gi')].filter(g => !adv.contains(g)).map(g => g.textContent).join(' ');
+    for (const w of ['Non-destructive', 'persistent', 'metadata', 'OAuth', 'CORS', 'MIDI']) assert(!plain.includes(w), 'no “' + w + '” outside Advanced');
     for (const t of ['OAuth Client ID', 'Dropbox app key', 'Pencil log', 'Face gestures', 'Erase everything', 'Reset all settings', 'Web download helper']) assert(adv.textContent.includes(t), t + ' is under Advanced');
     for (const t of ['App theme', 'Tap zones', 'Keep screen awake while reading', 'Backup & Restore', 'Apple Pencil starts annotating']) assert(!adv.textContent.includes(t), t + ' stays in view');
     const find = document.querySelector('input[placeholder="Find a setting…"]'); find.value = 'client id'; find.dispatchEvent(new Event('input'));
