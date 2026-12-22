@@ -404,8 +404,9 @@ export function micProblem(e) {
   if (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError') return 'No microphone was found.';
   return 'The microphone did not start' + (e?.name ? ` (${e.name}).` : '.');
 }
+// IMSLP's download names start with its catalogue numbers (IMSLP286925-PMLP07929-…): those are dropped
 export function titleFromFilename(name) {
-  return name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/^IMSLP\d+-(PMLP\d+-)?/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 // Guess "Title - Composer" or "Composer - Title" from a filename

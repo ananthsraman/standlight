@@ -44,6 +44,7 @@ test('Filename guessing: "Composer - Title" and "Title - Composer"', () => {
   eq(U.guessFromFilename('Arban - Characteristic Study 1.pdf'), { title: 'Characteristic Study 1', composer: 'Arban' });
   eq(U.guessFromFilename('Carnival of Venice - Arban.pdf'), { title: 'Carnival of Venice', composer: 'Arban' });
   eq(U.guessFromFilename('scale_sheet.pdf').title, 'scale sheet');
+  eq(U.titleFromFilename('IMSLP286925-PMLP07929-Bruckner_Symphony_No._7_Trumpet_3.pdf'), 'Bruckner Symphony No. 7 Trumpet 3', 'IMSLP numbers dropped');
 });
 test('Search normalisation ignores accents and case', () => { eq(U.norm('Dvořák'), U.norm('dvorak')); });
 
@@ -1333,10 +1334,10 @@ function mockFetch(routes) {
 test('Dropbox hub: lists subfolders, follows pages, syncs like Drive hubs', async () => {
   const C = await import('../js/cloudhubs.js'); const H = await import('../js/hubs.js');
   const pdfA = await makePdf(1, 'A'), pdfB = await makePdf(2, 'B'), pdfB2 = await makePdf(3, 'B2');
-  let rootPages = [ { entries: [{ '.tag': 'file', id: 'id:a', name: 'Warmups.pdf', content_hash: 'h1' }, { '.tag': 'folder', name: 'Etudes' }, { '.tag': 'file', id: 'id:n', name: 'notes.txt' }], has_more: true, cursor: 'c1' },
+  let rootPages = [ { entries: [{ '.tag': 'file', id: 'id:a', name: 'Daily_Warmups.pdf', content_hash: 'h1' }, { '.tag': 'folder', name: 'Etudes' }, { '.tag': 'file', id: 'id:n', name: 'notes.txt' }], has_more: true, cursor: 'c1' },
                     { entries: [{ '.tag': 'file', id: 'id:x', name: '../../Évil<b>.pdf', content_hash: 'hx' }], has_more: false } ];
   let sub = { entries: [{ '.tag': 'file', id: 'id:b', name: 'Clarke 2.pdf', content_hash: 'h2' }], has_more: false };
-  const files = { '/Warmups.pdf': pdfA, '/Etudes/Clarke 2.pdf': pdfB };
+  const files = { '/Daily_Warmups.pdf': pdfA, '/Etudes/Clarke 2.pdf': pdfB };
   const json = o => new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } });
   const m = mockFetch([
     [/sharing\/get_shared_link_metadata/, () => json({ name: 'Trumpet Studio', '.tag': 'folder' })],
@@ -1351,6 +1352,7 @@ test('Dropbox hub: lists subfolders, follows pages, syncs like Drive hubs', asyn
     await H.syncHub(hb, false, true);
     eq(hb.name, 'Trumpet Studio'); eq(Object.keys(hb.items).length, 3, 'three PDFs (txt skipped)');
     const sc = k => state.scores.get(hb.items[k].scoreId);
+    eq(sc('dbx:id:a').title, 'Daily Warmups', 'title tidied from the file name like a local import');
     assert(sc('dbx:id:b').path.endsWith('Trumpet Studio/Etudes'), 'subfolder → folder: ' + sc('dbx:id:b').path);
     assert(!sc('dbx:id:x').path.includes('..'), 'no path tricks');
     assert(m.seen.every(r => /^https:\/\/(api|content)\.dropboxapi\.com\//.test(r.url) || r.url.startsWith(location.origin)), 'only Dropbox API hosts');

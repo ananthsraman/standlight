@@ -4,7 +4,7 @@
 // are kept in memory only — never written to storage — so after the app restarts, the next manual Sync asks to
 // sign in again. Only the provider's own API hosts are ever contacted.
 import { state } from './db.js';
-import { cleanPath, readJSON } from './util.js';
+import { cleanPath, readJSON, titleFromFilename } from './util.js';
 
 const MAX_ITEMS = 2000, MAX_DEPTH = 8;
 const tokens = { dropbox: null, onedrive: null }; // { value, exp } — memory only
@@ -120,7 +120,7 @@ async function dropboxListing(hb, interactive) {
         if (e['.tag'] === 'folder') await walk(rel ? rel + '/' + name : name, depth + 1);
         else if (e['.tag'] === 'file' && /\.pdf$/i.test(name)) {
           const filePath = '/' + (rel ? rel + '/' : '') + name;
-          items.push({ key: 'dbx:' + (typeof e.id === 'string' ? e.id : filePath), path: cleanPath(rel), title: name.replace(/\.pdf$/i, ''), file: name,
+          items.push({ key: 'dbx:' + (typeof e.id === 'string' ? e.id : filePath), path: cleanPath(rel), title: titleFromFilename(name), file: name,
             version: String(e.content_hash || e.rev || e.server_modified || ''),
             fetch: () => call('dropbox', 'https://content.dropboxapi.com/2/sharing/get_shared_link_file', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Dropbox-API-Arg': dropboxArg({ url: hb.url, path: filePath }) } }, DBX_HOSTS).then(r => r.arrayBuffer()) });
         }
@@ -155,7 +155,7 @@ async function onedriveListing(hb, interactive) {
         if (e.folder) { if (driveId) await walk(e.id, rel ? rel + '/' + name : name, depth + 1, false); }
         else if (e.file && /\.pdf$/i.test(name)) {
           const id = String(e.id);
-          items.push({ key: 'od:' + id, path: cleanPath(rel), title: name.replace(/\.pdf$/i, ''), file: name, version: String(e.cTag || e.eTag || e.lastModifiedDateTime || ''),
+          items.push({ key: 'od:' + id, path: cleanPath(rel), title: titleFromFilename(name), file: name, version: String(e.cTag || e.eTag || e.lastModifiedDateTime || ''),
             fetch: async () => {
               let dl = e['@microsoft.graph.downloadUrl'];
               if (!dl && driveId) dl = (await get(`${GRAPH}/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(id)}?$select=id,@microsoft.graph.downloadUrl`))['@microsoft.graph.downloadUrl'];
