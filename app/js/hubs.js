@@ -8,7 +8,7 @@
 // hub.json: { "name", "notes", "items": [{ "path": "Etudes/Kreutzer", "title", "composers": [], "file": "Etudes/Kreutzer/No2.pdf", "version": "sha-or-date", "tags": [] }],
 //             "setlists": [{ "title", "items": ["Etudes/Kreutzer/No2.pdf", …] }] }
 import { state, saveHub, saveScore, saveSetlist, putFile, db, uid, notify } from './db.js';
-import { h, icon, btn, sheet, toast, promptDlg, confirmDlg, fmtAgo, cleanPath, joinPath, saveFile, menu, baseName, count } from './util.js';
+import { h, icon, btn, sheet, toast, promptDlg, confirmDlg, fmtAgo, cleanPath, joinPath, saveFile, menu, baseName, count, titleFromFilename } from './util.js';
 import { addPdf, progressUI } from './importer.js';
 import { defaultPages, loadDocFromData, inspectPdf, makeThumb, forgetDoc } from './pdf.js';
 import { scoresIn, sortScores } from './model.js';
@@ -103,7 +103,7 @@ async function remoteListing(hb, interactive = false) {
     const D = await import('./drive.js');
     const { name, files } = await D.listPublicTree(hb.driveId);
     hb.name = hb.name === 'New Hub' ? name : hb.name;
-    return { items: files.filter(f => /pdf$/i.test(f.mimeType) || /\.pdf$/i.test(f.name)).map(f => ({ key: f.id, path: f.path, title: f.name.replace(/\.pdf$/i, ''), file: f.name, version: f.md5Checksum || f.modifiedTime, fetch: () => D.downloadPublic(f.id) })), setlists: [], notes: '' };
+    return { items: files.filter(f => /pdf$/i.test(f.mimeType) || /\.pdf$/i.test(f.name)).map(f => ({ key: f.id, path: f.path, title: titleFromFilename(f.name), file: f.name, version: f.md5Checksum || f.modifiedTime, fetch: () => D.downloadPublic(f.id) })), setlists: [], notes: '' };
   }
   const res = await fetch(hb.url, { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -147,7 +147,7 @@ export async function syncHub(hb, verbose = false, isNew = false) {
       const path = joinPath(hubFolder(hb), it.path);
       // hub.json comes from someone else: only accept plain text / numbers of sane length
       const S = v => typeof v === 'string' ? v.slice(0, 200) : '', A = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').map(x => x.slice(0, 100)).slice(0, 30) : null, m = it.meta || {};
-      const meta = { title: S(it.title) || baseName(it.file).replace(/\.pdf$/i, ''), ...(A(m.composers) ? { composers: A(m.composers) } : {}), ...(A(m.tags) ? { tags: A(m.tags) } : {}), ...(A(m.genres) ? { genres: A(m.genres) } : {}), ...(S(m.key) ? { key: S(m.key) } : {}), ...(Number.isFinite(+m.bpm) && +m.bpm > 0 && +m.bpm < 1000 ? { bpm: +m.bpm } : {}) };
+      const meta = { title: S(it.title) || titleFromFilename(baseName(it.file)), ...(A(m.composers) ? { composers: A(m.composers) } : {}), ...(A(m.tags) ? { tags: A(m.tags) } : {}), ...(A(m.genres) ? { genres: A(m.genres) } : {}), ...(S(m.key) ? { key: S(m.key) } : {}), ...(Number.isFinite(+m.bpm) && +m.bpm > 0 && +m.bpm < 1000 ? { bpm: +m.bpm } : {}) };
       if (score && local.version === it.version && it.version) {
         if (score.path !== path) { score.path = path; await saveScore(score); }
         if (score.deletedAt) { /* user deleted it locally — respect that */ }

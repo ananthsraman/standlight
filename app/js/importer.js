@@ -98,7 +98,7 @@ export async function addPdf(bytes, { name = 'Untitled.pdf', path = '', meta = {
   const blob = new Blob([buf], { type: 'application/pdf' });
   const fileId = await putFile(blob, name);
   const g = guessFromFilename(name);
-  const junkName = /^(imslp|pmlp|scan|img|document|untitled|\d+)/i.test(titleFromFilename(name));
+  const junkName = /^(imslp|pmlp|scan|img|document|untitled|\d+)/i.test(name);
   const goodInfoTitle = info.title && !/^(microsoft|untitled|document|\s*$)/i.test(info.title) && info.title.length < 120;
   const score = newScore({
     fileId, hash, source,
