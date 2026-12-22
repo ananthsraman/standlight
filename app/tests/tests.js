@@ -532,6 +532,11 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   await Vw.goPage(Vw.V.range[1]); await sleep(300); await right(); eq(Vw.V.score.id, S1.id, 'Play All: one turn past the end stays');
   await right(); eq(Vw.V.score.id, S2.id, 'Play All: a second turn opens the next score');
   await Vw.closeViewer();
+  // Play All is offered inside a folder, not at the top of Files (where nothing moves on)
+  const playAllBtn = () => [...document.querySelectorAll('#content .btn')].some(b => b.textContent.trim() === 'Play All');
+  A.go({ name: 'folder', path: 'Tests/Perform' }); await sleep(300); assert(playAllBtn(), 'Play All in a folder');
+  A.go({ name: 'folder', path: '' }); await sleep(300); assert(!playAllBtn(), 'no Play All at the top of Files');
+  A.go({ name: 'folder', path: '', deep: true }); await sleep(300); assert(!playAllBtn(), 'nor with subfolders included');
   // Play All: a related part that isn't in the list keeps the list position (it went back to the first item)
   await Vw.openScore(S2.id, { list: [S1.id, S2.id], listTitle: 'Perform' }); await sleep(500); eq(Vw.V.playlist.index, 1);
   await Vw.openScore(S1.id, { list: [S2.id, S2.id], index: 1 }); await sleep(400); eq(Vw.V.playlist.index, 1, 'position kept for a score not in the list');
