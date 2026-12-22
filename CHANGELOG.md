@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-22
+
 ### Added
 - Send Folder (folder menu): a folder's scores, with subfolders, markings and bookmarks, as one .standlight file for AirDrop, Messages or Mail. Opening it in Standlight adds a copy to that library (Add to Library, without the Sync or Replace choice of a whole backup). Unlike a hub, later changes don't follow.
 - Importing a single score opens it straight away. Importing several shows the summary with a button that opens the first.
