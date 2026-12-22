@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-22
+
 ### Fixed
 - After a restore, import, backup or export finishes, its result ("Restored 7 scores, 1 setlist") stays on screen for a moment. Before, the progress sheet closed after under a second, so the result could be missed.
 - Scores from a shared Google Drive, Dropbox or OneDrive folder get tidy titles, the same as files you import yourself: underscores become spaces. IMSLP's catalogue numbers at the start of a file name (IMSLP286925-PMLP07929-…) are dropped, for hubs and for your own imports.
