@@ -36,7 +36,8 @@ export function progressUI(title) {
       s.head.lastChild.replaceWith(btn('Done', s.close, { class: 'primary-text' }));
       // With an action (open what was imported) the sheet stays until it is used or dismissed
       if (action) { label.after(h('div', { class: 'row gap', style: { margin: '10px 0' } }, btn(action.label, () => { s.close(); action.fn(); }, { class: 'primary', icon: 'book' }))); return; }
-      setTimeout(() => { if (!log.children.length || log.querySelectorAll('.err').length === 0) s.close(); }, 900);
+      // closing by itself after 0.9 s, the finish message ('Restored 7 scores, 1 setlist') stays a moment as a toast
+      setTimeout(() => { if (!log.children.length || log.querySelectorAll('.err').length === 0) { s.close(); toast(label.textContent); } }, 900);
     },
     close: s.close,
   };

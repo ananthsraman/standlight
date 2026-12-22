@@ -951,6 +951,9 @@ test('Restore (merge) brings back a permanently deleted score with its PDF; a se
   const B = await import('../js/backup.js'); const p = B.restoreBackup(window.__backup); await sleep(300);
   [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)).click(); await p; await sleep(300);
   assert(state.scores.has(S1.id), 'score back');
+  // the progress sheet closes by itself; what was restored stays readable a moment after
+  await sleep(800); assert(![...document.querySelectorAll('.sheet')].some(x => /Restoring/.test(x.textContent)), 'progress sheet closed');
+  assert([...document.querySelectorAll('#toasts .toast')].some(t => /^Restored \d+ scores?, \d+ setlists?/.test(t.textContent)), 'Restored message still shown');
   const snaps = await D.db.all('snapshots'); assert(snaps.length > snaps0 && snaps.some(s => s.label === 'Before merging test.standlight'), 'a restore point was saved before merging'); assert(await D.getFileBlob(state.scores.get(S1.id).fileId), 'PDF back'); closeSheets();
   S1 = state.scores.get(S1.id);
   // Send Folder: one file that the person receiving it adds as a copy, without the Sync / Replace choice of a whole backup
