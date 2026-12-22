@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- After a restore, import, backup or export finishes, its result ("Restored 7 scores, 1 setlist") stays on screen for a moment. Before, the progress sheet closed after under a second, so the result could be missed.
 - Scores from a shared Google Drive, Dropbox or OneDrive folder get tidy titles, the same as files you import yourself: underscores become spaces. IMSLP's catalogue numbers at the start of a file name (IMSLP286925-PMLP07929-…) are dropped, for hubs and for your own imports.
 - Play All is offered only inside a folder. At the top level of Files it's gone, so a score opened from there stops at its end, as in All Scores, search and the category pages. Inside a folder, Play All still moves on to the next score after a second turn past the end. Setlists are unchanged.
 
