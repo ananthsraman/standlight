@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- Play All is offered only inside a folder. At the top level of Files it's gone, so a score opened from there stops at its end, as in All Scores, search and the category pages. Inside a folder, Play All still moves on to the next score after a second turn past the end. Setlists are unchanged.
+
 ## [1.15.0] - 2026-12-22
 
 ### Added
