@@ -2811,6 +2811,12 @@ test('Security: a zip that would unpack past the size or file-count limits is re
     const r = await I.importItems([{ file: new File([zip], 'Huge.zip'), rel: '' }], 'Zip', { silent: true });
     eq(r.failed, 1, 'an import of it counts as failed'); eq(r.scores.length, 0, 'and adds nothing');
   } finally { Object.assign(L, saved); }
+  // broken PDFs fail in plain words, not PDF.js's own text ('The PDF file is empty, i.e. its size is zero bytes.')
+  { const P = await import('../js/pdf.js'); const why = async bytes => { try { await P.loadDocFromData(bytes); return 'opened'; } catch (e) { return I.failReason(e); } };
+    eq(await why(new Uint8Array(0)), 'the file is empty (0 bytes)');
+    eq(await why(new TextEncoder().encode('just some text, not a PDF at all')), 'not a readable PDF (the file is damaged or isn’t a PDF)');
+    eq(I.failReason({ name: 'PasswordException', message: 'No password given' }), 'the PDF is password-protected, so it can’t be opened here');
+    eq(I.failReason(new Error('could not read')), 'could not read', 'other messages pass through'); }
 });
 test('Accessibility: progress sheets expose a progress bar and announce the finish message', async () => {
   const ui = I.progressUI('Importing');

@@ -6,6 +6,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ### Fixed
 - Backup & Restore › Sync between your devices said a restore point is saved before every sync, which isn't so for an empty library. It now says this happens when the library has scores.
+- Import: a broken file's failure line used the PDF reader's own wording, such as "The PDF file is empty, i.e. its size is zero bytes". It now says "the file is empty (0 bytes)", "not a readable PDF" or "password-protected".
 
 ## [1.15.3] - 2026-12-23
 
