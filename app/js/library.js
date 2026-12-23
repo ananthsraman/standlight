@@ -51,8 +51,17 @@ export function topbar(top, { title, crumbs, actions = [], search = true }) {
     btn('Sidebar', () => toggleSidebar(), { icon: 'menu', iconOnly: true, class: 'ghost' }),
     app.history.length ? btn('Back', () => back(), { icon: 'back', iconOnly: true, class: 'ghost' }) : null,
     crumbs || h('h1', { class: 'ellipsis' }, title));
+  // Tapping the search field opens the Search page, which types into this same field. A field that has focus is kept,
+  // never removed and re-added: iOS shows the keyboard only for the field the finger tapped, so swapping in a new one
+  // (focused a moment later from code) left no keyboard, or only the small shortcut bar.
+  const old = top.querySelector('.searchbox');
+  if (search && old && old.contains(document.activeElement)) {
+    for (const c of [...top.children]) if (c !== old) c.remove();
+    old.before(left, ...actions.filter(Boolean));
+    return;
+  }
   const sb = search ? h('div', { class: 'searchbox' }, icon('search', 18), h('input', {
-    type: 'search', placeholder: 'Search everything', onfocus: () => { if (app.route.name !== 'search') go({ name: 'search', q: '' }); },
+    type: 'search', placeholder: 'Search everything', 'aria-label': 'Search everything', onfocus: () => { if (app.route.name !== 'search') go({ name: 'search', q: '' }); },
   })) : null;
   top.replaceChildren(left, ...actions.filter(Boolean), sb);
 }
@@ -505,8 +514,10 @@ function renderFavorites(content, top) {
 
 // ---------- Search ----------
 function renderSearch(content, top, r) {
-  topbar(top, { title: 'Search', search: false });
-  const input = h('input', { type: 'search', placeholder: 'Titles, composers, tags, folders, setlists, bookmarks, text inside PDFs…', value: r.q || '', style: { fontSize: '18px', padding: '14px 16px' } });
+  // the top bar's own search field is the one typed into, so the keyboard a tap opened stays up
+  topbar(top, { title: 'Search' });
+  const input = top.querySelector('.searchbox input');
+  if (document.activeElement === input) r.q = input.value; else input.value = r.q || '';
   const deepBox = h('input', { type: 'checkbox', checked: true });
   const out = h('div');
   const run = async () => {
@@ -532,11 +543,11 @@ function renderSearch(content, top, r) {
     if (!parts.length) parts.push(empty('search', 'No results', `Nothing matches “${q}”.`, btn('Find music for it', () => go({ name: 'imslp', q }), { icon: 'globe' })));
     out.replaceChildren(...parts);
   };
-  input.addEventListener('input', debounce(run, 120));
+  input.oninput = debounce(run, 120);
   deepBox.addEventListener('change', run);
-  content.replaceChildren(h('div', { class: 'col gap', style: { marginBottom: '12px' } }, input, h('label', { class: 'row gap small muted' }, deepBox, 'Also search text inside PDFs')), out);
+  content.replaceChildren(h('div', { class: 'col gap', style: { marginBottom: '12px' } }, h('label', { class: 'row gap small muted' }, deepBox, 'Also search text inside PDFs')), out);
   run();
-  setTimeout(() => input.focus(), 50);
+  if (document.activeElement !== input) setTimeout(() => input.focus(), 50);
 }
 async function saveSearchAsSmart(q) {
   const title = await promptDlg('Smart setlist name', { value: q });

@@ -278,6 +278,17 @@ test('Search finds by composer across fields; folders with the same name say whe
   } finally { vn.deletedAt = Date.now(); await D.saveScore(vn); }
   // a score in Recently Deleted isn't offered under Recent on the empty search page
   await M.pushRecent('score', vn.id); await M.pushRecent('score', S1.id);
+  // tapping the search field on another page opens Search in that same field, still focused: iOS keeps the keyboard
+  // only for the field that was tapped, so swapping in a new field left no keyboard
+  { const Ah = await import('../js/app.js'); await (await import('../js/viewer.js')).closeViewer(); Ah.go({ name: 'home' }); await sleep(800);
+    const field = document.querySelector('#topbar .searchbox input'); field.focus();
+    if (Ah.app.route.name !== 'search') field.dispatchEvent(new FocusEvent('focus')); // a test window without focus gets no focus event
+    await sleep(400);
+    eq(Ah.app.route.name, 'search', 'the tap opens Search');
+    assert(field.isConnected && document.activeElement === field, 'the tapped field stays, with focus');
+    field.value = 'etudes'; field.dispatchEvent(new Event('input')); await sleep(400);
+    assert(document.activeElement === field && document.querySelectorAll('#content .folder-tile').length, 'typing there searches, focus kept');
+    field.blur(); }
   const A2 = await import('../js/app.js'); A2.go({ name: 'search', q: '' }); await sleep(300);
   const recentRows = [...document.querySelectorAll('#content .list .lrow')].map(r => r.textContent);
   assert(recentRows.some(t => t.includes(S1.title)) && !recentRows.some(t => t.includes('Kreutzer 2')), 'Recent leaves out deleted scores: ' + JSON.stringify(recentRows));

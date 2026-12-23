@@ -67,7 +67,7 @@ Got a MusicXML part? It transposes in one tap, too.
 
 ## Engineering highlights
 
-- **No build step, no framework.** About 9,900 lines of vanilla JavaScript and CSS across 38 native ES modules, with
+- **No build step, no framework.** About 11,000 lines of vanilla JavaScript and CSS across 38 native ES modules, with
   lazy `import()` for anything not needed at startup. Vendored libraries: PDF.js, pdf-lib, fflate and
   OpenSheetMusicDisplay.
 - **Offline-first PWA.** Network-first service worker with a versioned app-shell cache, IndexedDB for all data, and a
