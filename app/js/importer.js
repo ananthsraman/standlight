@@ -31,6 +31,8 @@ export function progressUI(title) {
     done(msg, action = null, { failed = false } = {}) {
       label.textContent = msg || 'Done';
       if (failed) bar.classList.add('failed'); else pct(100);
+      // finished, but some items failed (listed in red below): the full bar turns amber, not the colour of a clean run
+      if (!failed && log.querySelector('.err')) bar.classList.add('partial');
       bar.setAttribute('aria-valuetext', label.textContent);
       live.textContent = label.textContent;
       s.head.lastChild.replaceWith(btn('Done', s.close, { class: 'primary-text' }));
