@@ -1503,6 +1503,13 @@ test('Accessibility: every visible control has a name VoiceOver can read', async
   for (const r of [{ name: 'home' }, { name: 'folder', path: 'Demo Tour' }, { name: 'setlists' }, { name: 'dashboard' }, { name: 'backup' }, { name: 'settings' }, { name: 'imslp' }, { name: 'hubs' }]) { A.go(r); await sleep(300); scan(r.name); }
   // the Practice Goal sheet: its number and pop-ups each have a name
   A.go({ name: 'dashboard' }); await sleep(300); [...document.querySelectorAll('button')].find(b => b.textContent.includes('New Goal')).click(); await sleep(300); scan('practice goal'); [...document.querySelectorAll('.sheet-head button')].pop().click(); await sleep(250);
+  // the weekly report: where the browser can't share, its button says Copy, which is what it does
+  { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    try { [...document.querySelectorAll('#topbar button')].find(b => b.textContent.includes('Report')).click(); await sleep(300);
+      const labels = [...document.querySelectorAll('.sheet .dlg button')].map(b => b.textContent.trim());
+      assert(labels.includes('Copy') && !labels.includes('Share…'), 'no share: Copy, not Share… (' + labels.join(', ') + ')');
+      [...document.querySelectorAll('.sheet-head button')].pop().click(); await sleep(250);
+    } finally { delete navigator.share; } }
   // the smart setlist editor: each rule's pop-ups and value, Match and Sort by
   (await import('../js/library.js')).editSmart(); await sleep(300); scan('smart setlist'); [...document.querySelectorAll('.sheet-head button')].pop().click(); await sleep(250);
   A.go({ name: 'setlists' }); await sleep(300);

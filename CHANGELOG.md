@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- Practice Dashboard › Report: where the browser has no Share sheet, the button reads Copy instead of Share…, since it copies the report.
+
 ## [1.15.1] - 2026-12-22
 
 ### Fixed

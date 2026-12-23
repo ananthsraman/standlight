@@ -100,6 +100,8 @@ async function report() {
   const txt = lines.join('\n');
   sheet('Weekly Report', h('div', { class: 'dlg' }, h('div', { class: 'code' }, txt),
     h('div', { class: 'row gap' },
-      btn('Share…', () => navigator.share ? navigator.share({ text: txt, title: 'Practice report' }).catch(() => { }) : navigator.clipboard.writeText(txt).then(() => toast('Copied')), { class: 'primary' }),
+      // where the browser can't share, the button copies, and says so (as Copy Link and Copy log do)
+      navigator.share ? btn('Share…', () => navigator.share({ text: txt, title: 'Practice report' }).catch(() => { }), { class: 'primary' })
+        : btn('Copy', () => navigator.clipboard.writeText(txt).then(() => toast('Report copied')).catch(() => toast('The report couldn’t be copied here; select it above and copy it.')), { class: 'primary', icon: 'copy' }),
       btn('Export all sessions (CSV)', () => saveFile(new Blob(['date,score,seconds\n' + sessions.map(s => `${s.day},"${(state.scores.get(s.scoreId)?.title || '').replace(/"/g, '""')}",${s.seconds}`).join('\n')], { type: 'text/csv' }), 'practice-log.csv')))), { size: 'small' });
 }
