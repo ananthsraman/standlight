@@ -213,11 +213,12 @@ export async function restoreBackup(file) {
       h('div', { class: 'row end gap' }, btn('Cancel', () => { res(null); sh.close(); }), btn('Add', () => { res('merge'); sh.close(); }, { class: 'primary' }))),
       { size: 'small', onClose: () => res(null) });
   }) : await new Promise(res => {
+    const rp = restorePointLine(state.scores.size);
     const sh = sheet('Restore Backup', h('div', { class: 'dlg' },
       h('p', {}, `Restore from “${file.name}” (${fmtBytes(file.size)})?`),
       h('div', { class: 'group' },
-        h('div', { class: 'gi click', onclick: () => { res('sync'); sh.close(); } }, icon('sync'), h('div', { class: 'grow' }, h('b', {}, 'Sync (for a backup from your other device)'), h('div', { class: 'small muted' }, 'Combine both libraries item by item — the newest edit of every score, marking, bookmark and setlist wins, and deletions carry over. A restore point is saved first.'))),
-        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Everything in the backup is added and what is here stays; items in both take the backup version. A restore point is saved first.'))),
+        h('div', { class: 'gi click', onclick: () => { res('sync'); sh.close(); } }, icon('sync'), h('div', { class: 'grow' }, h('b', {}, 'Sync (for a backup from your other device)'), h('div', { class: 'small muted' }, 'Combine both libraries item by item — the newest edit of every score, marking, bookmark and setlist wins, and deletions carry over.' + rp))),
+        h('div', { class: 'gi click', onclick: () => { res('merge'); sh.close(); } }, icon('plus'), h('div', { class: 'grow' }, h('b', {}, 'Merge'), h('div', { class: 'small muted' }, 'Everything in the backup is added and what is here stays; items in both take the backup version.' + rp))),
         h('div', { class: 'gi click', onclick: () => { res('replace'); sh.close(); } }, icon('rotate'), h('div', { class: 'grow' }, h('b', { style: { color: 'var(--danger)' } }, 'Replace'), h('div', { class: 'small muted' }, 'Erases this library, then restores the backup exactly.'))))), { size: 'small', onClose: () => res(null) });
   });
   if (!mode) return;
@@ -259,6 +260,8 @@ export async function restoreBackup(file) {
     notify('all');
   } catch (e) { console.error(e); ui.log(e.message || String(e), 'err'); ui.done('Restore failed', null, { failed: true }); }
 }
+/** An empty library has nothing to save, so no restore point is made (autoSnapshot skips it) and none is promised. */
+export const restorePointLine = n => n ? ' A restore point is saved first.' : '';
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** What a finished restore says: 'Added 1 score' for a package; 'Restored 7 scores, 1 setlist' for a backup. */
 export const restoredMessage = (m, pkg) => pkg ? `Added ${count((m.scores || []).length, 'score')}` : `Restored ${count((m.scores || []).length, 'score')}, ${count((m.setlists || []).length, 'setlist')}`;

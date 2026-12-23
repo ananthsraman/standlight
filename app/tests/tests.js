@@ -963,7 +963,11 @@ test('Full backup contains PDFs, markings, setlists and bookmarks', async () => 
 test('Restore (merge) brings back a permanently deleted score with its PDF; a sent folder is added as a copy', async () => {
   const victim = state.scores.get(S1.id); await L.purgeScore(victim); assert(!state.scores.has(S1.id));
   const snaps0 = (await D.db.all('snapshots')).length;
-  const B = await import('../js/backup.js'); const p = B.restoreBackup(window.__backup); await sleep(300);
+  const B = await import('../js/backup.js');
+  // an empty library has nothing to save, so Sync and Merge don't promise a restore point there
+  eq(B.restorePointLine(0), '', 'empty library: no restore point promised'); eq(B.restorePointLine(3), ' A restore point is saved first.');
+  const p = B.restoreBackup(window.__backup); await sleep(300);
+  assert(/^Merge[\s\S]*A restore point is saved first/.test([...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)).innerText), 'Merge promises a restore point when there is a library');
   [...document.querySelectorAll('.sheet .gi.click')].find(e => /^Merge/.test(e.innerText)).click(); await p; await sleep(300);
   assert(state.scores.has(S1.id), 'score back');
   // the progress sheet closes by itself; what was restored stays readable a moment after
