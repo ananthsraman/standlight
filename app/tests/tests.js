@@ -2831,7 +2831,14 @@ test('Accessibility: progress sheets expose a progress bar and announce the fini
   ui.done('Imported 4 scores');
   eq(bar.getAttribute('aria-valuenow'), '100');
   eq(live.textContent, 'Imported 4 scores');
+  assert(!bar.classList.contains('partial'), 'a clean run keeps the usual colour');
   ui.close();
+  // some files failed: the full bar turns amber
+  { const u2 = I.progressUI('Importing'); const b2 = [...document.querySelectorAll('.sheet [role=progressbar]')].pop();
+    u2.log('Empty.pdf: the file is empty (0 bytes)', 'err'); u2.done('Imported 3 · 1 failed');
+    assert(b2.classList.contains('partial'), 'partial failure marks the bar');
+    { const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color:var(--warn)' })); eq(getComputedStyle(b2.firstChild).backgroundColor, getComputedStyle(probe).color, 'in the warning colour'); probe.remove(); }
+    u2.close(); }
 });
 test('Accessibility: each setting is named by its short label, described by its explanation; on/off options are switches', async () => {
   const A = await import('../js/app.js'); A.go({ name: 'settings' }); await sleep(400);
