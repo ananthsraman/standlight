@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- On an upright iPad the reader's top bar says Annotate, Practice and Display in words, instead of three unlabelled icons. On phones the icons stay, for room.
+
 ## [1.15.2] - 2026-12-22
 
 ### Fixed
