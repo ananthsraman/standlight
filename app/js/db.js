@@ -324,6 +324,10 @@ export async function requestPersistence() {
   try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch { }
   return false;
 }
+// What the library's files take up. The browser's estimate also counts the app's own offline copy, so it never reaches 0.
+export async function libraryBytes() {
+  return (await db.all('files')).reduce((a, f) => a + (f.size ?? f.blob?.size ?? 0), 0);
+}
 export async function storageEstimate() {
   try { return await navigator.storage.estimate(); } catch { return null; }
 }
