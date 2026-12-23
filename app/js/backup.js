@@ -318,7 +318,7 @@ export async function renderBackup(content, top) {
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, 'Sync between your devices (iPad ⇄ iPhone ⇄ computer)'),
     h('div', { class: 'group' },
       row('sync', 'Sync Now with Google Drive', s.driveClientId ? `Two-way: the newest version of every item wins, deletions carry over, only changed files move. ${s.lastSync ? 'Last synced ' + fmtAgo(s.lastSync) + '.' : ''}` : 'Needs Google Drive set up in Settings (free, about 5 minutes)', () => s.driveClientId ? import('./drive.js').then(d => d.syncWithDrive()).then(() => renderBackup(content, top)).catch(() => { }) : import('./app.js').then(a => a.go({ name: 'settings' }))),
-      h('div', { class: 'gi small muted' }, 'Without a Google account, a backup file made on one device can be synced into another with Restore From Backup › Sync. Either way, a restore point is saved before every sync, so it can always be undone.')),
+      h('div', { class: 'gi small muted' }, 'Without a Google account, a backup file made on one device can be synced into another with Restore From Backup › Sync. Either way, when the library has scores, a restore point is saved before every sync, so it can be undone.')),
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 2 }, 'Restore'),
     h('div', { class: 'group' },
       row('import', 'Restore From Backup…', 'Pick a .standlight backup from Files, iCloud, Drive or USB — sync, merge or replace', async () => { const [f] = await pickFiles({ accept: '.standlight,.freescore,.zip', multiple: false }); if (f) restoreBackup(f); })),
