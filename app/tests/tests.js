@@ -368,6 +368,10 @@ test('Reader in Slide Over: buttons hidden from the narrow top bar are in the â€
   // a quieter bar: Metronome is in Practice (and on M), not a second button; Annotate, Practice and Display carry a word when there's room
   eq([...bar.querySelectorAll('button')].filter(b => b.getAttribute('aria-label') === 'Metronome').length, 0, 'one way to the metronome in the bar');
   for (const l of ['Annotate', 'Practice', 'Display']) { const b = bar.querySelector(`button.lbl[aria-label="${l}"]`); assert(b && b.querySelector('span')?.textContent === l, l + ' has a word'); }
+  // an upright iPad (820 px wide) keeps the words: only phone widths go to icons alone
+  { const rules = [...document.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch { return []; } }).filter(r => r.media && /btn\.lbl/.test(r.cssText));
+    const hides = rules.filter(r => /btn\.lbl > span \{ display: none/.test(r.cssText)).map(r => r.conditionText || r.media.mediaText);
+    assert(hides.length && hides.every(c => { const m = c.match(/max-width: (\d+)px/); return m && +m[1] < 820 && !/min-width/.test(c); }), 'words hidden only below iPad portrait: ' + hides.join(' | ')); }
   // the first time the controls tuck away, one line says how to bring them back, and only once
   const had = localStorage.getItem('fs.tapHint'); localStorage.removeItem('fs.tapHint'); document.querySelectorAll('.toast').forEach(t => t.remove());
   Vw.tapHintOnce(); assert([...document.querySelectorAll('.toast')].some(t => t.textContent.includes(Vw.TAP_HINT)), 'hint shows');
