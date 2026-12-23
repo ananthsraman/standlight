@@ -5,6 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- Tapping the search field sometimes brought up no keyboard on iPad and iPhone, or only the small bar of shortcuts. Opening Search swapped the tapped field for a new one, and iOS shows the keyboard only for the field you tap. Search now types into the field you tapped.
 - Practice Dashboard › Report: where the browser has no Share sheet, the button reads Copy instead of Share…, since it copies the report.
 
 ## [1.15.1] - 2026-12-22
