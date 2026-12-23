@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- Backup & Restore › Sync between your devices said a restore point is saved before every sync, which isn't so for an empty library. It now says this happens when the library has scores.
+
 ## [1.15.3] - 2026-12-23
 
 ### Fixed
