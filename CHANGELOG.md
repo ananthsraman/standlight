@@ -6,6 +6,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ### Fixed
 - On an upright iPad the reader's top bar says Annotate, Practice and Display in words, instead of three unlabelled icons. On phones the icons stay, for room.
+- Backup & Restore showed about 10 MB of storage used even after Erase everything, because the browser's figure counts the app's own offline copy. The stat now reads Score files and counts only the library's files, so an empty library shows 0 B.
 
 ## [1.15.2] - 2026-12-22
 

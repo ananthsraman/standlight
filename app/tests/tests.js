@@ -1776,7 +1776,10 @@ test('Backups made before the rename (.freescore, freescore.json) still restore'
     assert([...document.querySelectorAll('.sheet .gi.click')].some(e => /^Merge/.test(e.innerText)) || /Add to Library/.test(document.querySelector('.sheet')?.innerText || ''), 'a re-zipped backup is still offered for restore');
     closeSheets(); await p2; }
   // Backup › Restore From Backup lets you pick a .standlight file (its picker listed only .freescore and .zip)
-  { const A = await import('../js/app.js'); A.go({ name: 'backup' }); await sleep(400);
+  { const A = await import('../js/app.js'), D = await import('../js/db.js'); A.go({ name: 'backup' }); await sleep(400);
+    // the size stat counts the library's files only, so an erased library reads 0 B (the browser estimate kept ~10 MB for the app itself)
+    const stat = [...document.querySelectorAll('.stat')].find(e => e.querySelector('.l')?.textContent === 'Score files'); assert(stat, 'Score files stat');
+    eq(stat.querySelector('.v').textContent, U.fmtBytes((await D.db.all('files')).reduce((a, f) => a + (f.size ?? f.blob?.size ?? 0), 0)), 'Score files sums the stored files');
     const click = HTMLInputElement.prototype.click; let accept = null;
     HTMLInputElement.prototype.click = function () { accept = this.accept; this.dispatchEvent(new Event('cancel')); };
     try { [...document.querySelectorAll('.gi.click')].find(e => /Restore From Backup/.test(e.innerText))?.click(); await sleep(100); } finally { HTMLInputElement.prototype.click = click; }

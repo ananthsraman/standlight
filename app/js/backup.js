@@ -2,7 +2,7 @@
 // any Files location; streaming zip so big libraries work; merge or replace restore; daily automatic
 // metadata snapshots; folder-structured PDF export; CSV metadata.
 import { BACKUP_FORMAT, BACKUP_VERSION, MANIFEST, LEGACY } from './format.js';
-import { state, db, setSetting, notify, loadState, storageEstimate, uid, getTombstones, setTombstones, scoreFileIds } from './db.js';
+import { state, db, setSetting, notify, loadState, libraryBytes, uid, getTombstones, setTombstones, scoreFileIds } from './db.js';
 import { h, icon, btn, sheet, toast, confirmDlg, saveFile, fmtBytes, fmtAgo, pickFiles, download } from './util.js';
 import { progressUI, exportCsvMetadata, importCsvMetadata } from './importer.js';
 import { liveScores } from './model.js';
@@ -295,7 +295,7 @@ async function restoreSnapshot(snap) {
 export async function renderBackup(content, top) {
   const L = await import('./library.js');
   L.topbar(top, { title: 'Backup & Restore' });
-  const est = await storageEstimate();
+  const bytes = await libraryBytes();
   const snaps = (await db.all('snapshots')).sort((a, b) => b.at - a.at);
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : false;
   const s = state.settings;
@@ -303,7 +303,7 @@ export async function renderBackup(content, top) {
   content.replaceChildren(
     h('div', { class: 'stat-row' },
       h('div', { class: 'stat' }, h('div', { class: 'v' }, String(liveScores().length)), h('div', { class: 'l' }, 'Scores')),
-      h('div', { class: 'stat' }, h('div', { class: 'v' }, est ? fmtBytes(est.usage) : '—'), h('div', { class: 'l' }, 'Storage used')),
+      h('div', { class: 'stat' }, h('div', { class: 'v' }, fmtBytes(bytes)), h('div', { class: 'l' }, 'Score files')),
       h('div', { class: 'stat' }, h('div', { class: 'v', style: { fontSize: '20px' } }, fmtAgo(s.lastBackup)), h('div', { class: 'l' }, 'Last backup')),
       h('div', { class: 'stat' }, h('div', { class: 'v', style: { fontSize: '20px' } }, persisted ? 'Protected' : 'Standard'), h('div', { class: 'l' }, 'Storage mode'))),
     h('div', { class: 'group-title', role: 'heading', 'aria-level': 2, style: { marginTop: '18px' } }, 'Back up the whole library'),
