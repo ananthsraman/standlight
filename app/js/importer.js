@@ -243,6 +243,14 @@ export function interruptedImport() {
   return r && r.total > 0 ? r : null;
 }
 export const interruptedNotice = r => `The last import stopped after ${r.done} of ${count(r.total, 'file')}: Standlight was closed or reloaded while it ran. What it imported before that is in the library.`;
+/** What an import failure says: PDF.js's own messages ('i.e. its size is zero bytes') in plain words; anything else as is. */
+export function failReason(err) {
+  const m = String(err?.message || err || '');
+  if (err?.name === 'PasswordException') return 'the PDF is password-protected, so it can’t be opened here';
+  if (/size is zero bytes|file is empty/i.test(m)) return 'the file is empty (0 bytes)';
+  if (err?.name === 'InvalidPDFException' || /Invalid PDF structure|Invalid PDF/i.test(m)) return 'not a readable PDF (the file is damaged or isn’t a PDF)';
+  return m;
+}
 export async function importItems(items, destFolder = '', opts = {}) {
   try { return await importItemsRun(items, destFolder, opts); } finally { try { localStorage.removeItem(RUNNING); } catch {} }
 }
@@ -338,7 +346,7 @@ async function importItemsRun(items, destFolder, opts) {
       }
     } catch (err) {
       console.error(err); res.failed++;
-      ui && ui.log(`${name}: ${err.message || err}`, 'err');
+      ui && ui.log(`${name}: ${failReason(err)}`, 'err');
     }
   }
   for (const [rel, group] of imageGroups) {
