@@ -428,7 +428,10 @@ function renderFolder(content, top, r) {
     subs.length ? [h('div', { class: 'section-h' }, 'Folders'), h('div', { class: 'folders' }, subs.map(f => folderTile(f)))] : null,
     sls.length ? [h('div', { class: 'section-h' }, 'Setlists'), h('div', { class: 'list' }, sls.map(setlistRow))] : null,
     h('div', { class: 'section-h' }, deep ? `All scores in ${path || 'Files'} (incl. subfolders)` : 'Scores', h('span', { class: 'grow' }),
-      total.length > here.length || deep ? btn(deep ? 'Only this folder' : `Include subfolders (${total.length})`, () => go({ ...r, deep: !deep }, { replace: true }), { class: 'sm' }) : null,
+      // both choices visible, the current one marked: a single button named after the other choice didn't show which was on
+      total.length > here.length || deep ? h('div', { class: 'seg', role: 'group', 'aria-label': 'Scores shown' },
+        [[false, `This folder (${here.length})`], [true, `With subfolders (${total.length})`]].map(([d, label]) =>
+          h('button', { class: d === deep ? 'on' : '', 'aria-pressed': String(d === deep), onclick: () => d !== deep && go({ ...r, deep: d }, { replace: true }) }, label))) : null,
       // Play All only inside a real folder: at the top of Files a score stays put at its end, as in All Scores or search
       path && shown.length ? btn('Play All', () => openScore(M.sortScores(shown, state.settings.librarySort)[0].id, { list: M.sortScores(shown, state.settings.librarySort).map(s => s.id), listTitle: baseName(path), playAll: true }), { icon: 'play', class: 'sm primary' }) : null),
     shown.length ? h('div', { class: 'toolbar2' }, h('span', { class: 'grow' }), collectionControls()) : null,
