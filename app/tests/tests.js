@@ -553,6 +553,11 @@ test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece
   A.go({ name: 'folder', path: 'Tests/Perform' }); await sleep(300); assert(playAllBtn(), 'Play All in a folder');
   A.go({ name: 'folder', path: '' }); await sleep(300); assert(!playAllBtn(), 'no Play All at the top of Files');
   A.go({ name: 'folder', path: '', deep: true }); await sleep(300); assert(!playAllBtn(), 'nor with subfolders included');
+  // the subfolders choice shows both options and marks the current one
+  { const seg = () => document.querySelector('#content .seg[aria-label="Scores shown"]'); const on = () => seg()?.querySelector('[aria-pressed=true]')?.textContent || '';
+    assert(/^With subfolders \(\d+\)$/.test(on()), 'with subfolders shown, that choice is marked: ' + on());
+    [...seg().querySelectorAll('button')].find(b => /^This folder/.test(b.textContent)).click(); await sleep(300);
+    assert(/^This folder \(\d+\)$/.test(on()), 'after choosing This folder, it is marked: ' + on()); eq(A.app.route.deep, false, 'and the route follows'); }
   // Play All: a related part that isn't in the list keeps the list position (it went back to the first item)
   await Vw.openScore(S2.id, { list: [S1.id, S2.id], listTitle: 'Perform' }); await sleep(500); eq(Vw.V.playlist.index, 1);
   await Vw.openScore(S1.id, { list: [S2.id, S2.id], index: 1 }); await sleep(400); eq(Vw.V.playlist.index, 1, 'position kept for a score not in the list');
