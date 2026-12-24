@@ -6,6 +6,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ### Fixed
 - In a folder with subfolders, the scores list had one button named after the other choice ("Include subfolders" or "Only this folder"), so it didn't show which was on. It is now a two-part switch, "This folder (N)" and "With subfolders (N)", with the current one marked.
+- Opening the Tuner while it was already open asked for the microphone again and left the first microphone stream running. It now brings the open Tuner forward.
 
 ## [1.15.4] - 2026-12-23
 

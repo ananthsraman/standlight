@@ -24,6 +24,8 @@ const panels = new Map();
 const narrowScreen = () => innerWidth < 600;
 function focusPanel(el) { if (narrowScreen()) panels.forEach(o => { if (o.el !== el) o.el.classList.add('min'); }); }
 function panel(id, title, body, { width = 360, onClose } = {}) {
+  // a panel taken off the page some other way is forgotten (and stopped), so it is built again instead of 'brought forward' unseen
+  if (panels.has(id) && !panels.get(id).el.isConnected) panels.get(id).close();
   if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; return p; }
   const saved = readJSON('fs.panel.' + id, null);
   const el = h('div', { class: 'fpanel', style: { width: width + 'px', left: (saved?.x ?? Math.max(10, innerWidth - width - 20)) + 'px', top: (saved?.y ?? 80 + panels.size * 30) + 'px', zIndex: ++zTop } });
@@ -267,6 +269,8 @@ function detectPitch(buf, sr) {
   return { f: sr / better, rms, clarity: 1 - x1 };
 }
 async function openTuner() {
+  // already open: bring it forward. Building it again asked for the microphone a second time and left the first stream running.
+  if (panels.get('tuner')?.el.isConnected) return panel('tuner');
   const note = h('div', { class: 'tuner-note' }, '–');
   const cents = h('div', { class: 'tuner-cents muted' }, 'Play a note');
   const needle = h('div', { class: 'tuner-needle' });

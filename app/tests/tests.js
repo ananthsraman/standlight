@@ -1686,9 +1686,14 @@ test('Escape in the library closes the menu, then the tool panel, then the sheet
   const T = await import('../js/tools.js'), L = await import('../js/library.js');
   // With microphone access turned down, the tuner says so and where it is set (it only said access was needed)
   const gum = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
+  for (const id of ['tuner', 'metronome', 'drone']) T.closePanel(id); // a tuner left open by an earlier test would be brought forward instead of asking again
   try { L.editScore(S1); await sleep(250); T.openTool('tuner'); await sleep(150); } finally { navigator.mediaDevices.getUserMedia = gum; }
   assert(/not allowed\. The browser’s settings for this site control microphone access/.test(document.querySelector('.fpanel').textContent), 'the tuner says why and where: ' + document.querySelector('.fpanel').textContent.slice(0, 200));
   eq(U.micProblem({ name: 'NotFoundError' }), 'No microphone was found.', 'no microphone is told apart');
+  { let asks = 0; const g2 = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { asks++; throw new DOMException('denied', 'NotAllowedError'); };
+    try { T.openTool('tuner'); await sleep(100); } finally { navigator.mediaDevices.getUserMedia = g2; }
+    eq(asks, 0, 'opening the open tuner again brings it forward without asking for the microphone again'); eq(document.querySelectorAll('.fpanel').length, 1, 'one tuner panel'); }
+  { document.querySelector('.fpanel').remove(); T.openTool('tuner'); await sleep(100); eq(document.querySelectorAll('.fpanel').length, 1, 'a tuner panel taken off the page is built again, not brought forward unseen'); }
   U.menu(document.body, [{ label: 'One', fn: () => {} }]); await sleep(50);
   esc(); await sleep(100);
   assert(!document.querySelector('.popmenu'), 'menu closed first'); assert(document.querySelector('.fpanel'), 'panel still open'); assert(document.querySelector('.sheet-wrap'), 'sheet still open');
@@ -1921,7 +1926,7 @@ test('On a phone, opening a tool panel shrinks the other open panels so the musi
   const realW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   const open = () => [...document.querySelectorAll('.fpanel')].filter(e => !e.classList.contains('min')).length;
   try {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 375 });
+    for (const id of ['tuner', 'metronome', 'drone']) T.closePanel(id); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 375 });
     T.openTool('metronome'); await sleep(100); T.openTool('tuner'); await sleep(100); T.openTool('drone'); await sleep(100);
     eq(document.querySelectorAll('.fpanel').length, 3, 'all three still there'); eq(open(), 1, 'only the newest is expanded');
     // expanding a shrunk one shrinks the rest
