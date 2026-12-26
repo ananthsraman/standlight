@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.15.6] - 2026-12-25
+
 ### Fixed
 - Opening Standlight offline on a connection that doesn't answer (such as Wi-Fi with no internet, or a weak signal) could sit on "Loading your library…" for 20 seconds or more, because each of the app's files waited for the network first. The app's files now come from the offline copy straight away, so it opens in about a second. New versions still arrive when online, as before.
 
