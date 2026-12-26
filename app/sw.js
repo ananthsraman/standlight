@@ -2,7 +2,7 @@
 // The app's own files are served from this version's cache, so a launch never waits on the network (a connection that
 // hangs, such as Wi-Fi with no internet, would otherwise hold up every file in turn). A new version arrives as a new
 // sw.js: the browser checks it when online, installs that version's files together, and the next launch uses them.
-const VERSION = 'sl-v198';
+const VERSION = 'sl-v199';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/pdf-lib.min.js', 'vendor/fflate.min.js', 'vendor/osmd.min.js', 'demo-kit/minuet-in-g-concert.musicxml', 'demo-kit/clementi-sonatina-op36-1.pdf', 'demo-kit/arban-first-studies-fischer-1893.pdf', 'demo-kit/arban-first-studies.pdf',
   ...['app', 'db', 'util', 'pdf', 'model', 'library', 'viewer', 'annotate', 'annotate-draw', 'tools', 'importer', 'forscore', 'export', 'pages', 'links', 'backup', 'hubs', 'drive', 'discover', 'dashboard', 'settings', 'midi', 'takes', 'journal', 'demo', 'spots', 'dupes', 'sync', 'musicxml', 'tour', 'notes', 'find', 'format', 'boot-guard', 'cloudhubs', 'facegesture', 'faceturn', 'pencillog'].map(m => `js/${m}.js`)];
