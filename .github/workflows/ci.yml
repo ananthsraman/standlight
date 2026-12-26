@@ -63,6 +63,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run the in-browser test suite
         run: python scripts/run_browser_tests.py
+      - name: Offline launch is quick when the network hangs or fails
+        run: python scripts/check_offline_launch.py
 
   browser-tests-webkit:
     # WebKit is Safari's engine, the closest thing to an iPad that CI can run. The suite passes here; the job stays
@@ -91,3 +93,7 @@ jobs:
         env:
           BROWSER: webkit
         run: python scripts/run_browser_tests.py
+      - name: Offline launch is quick in WebKit too
+        env:
+          BROWSER: webkit
+        run: python scripts/check_offline_launch.py
