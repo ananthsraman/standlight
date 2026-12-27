@@ -276,8 +276,10 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .link-dot.btnact { background: rgba(48, 164, 108, .9); }
 .link-target { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 4px solid #f76b15; pointer-events: none; z-index: 3; animation: blink .5s 3; }
 @keyframes blink { 50% { opacity: 0; } }
-.metro-border { position: absolute; inset: 0; pointer-events: none; border: 0 solid var(--accent); z-index: 6; transition: border-width .05s; }
-.metro-border.on { border-width: 10px; }
+/* Visual beat: a steady black strip around the page that lights on each beat. Constant width, no transition, below the bars, never takes a tap */
+.metro-border { position: absolute; inset: 0; pointer-events: none; border: 10px solid #000; z-index: 4; display: none; }
+.metro-border.show { display: block; }
+.metro-border.on { border-color: #2f8cff; }
 .metro-border.accent { border-color: #ffb020; }
 .peek { position: absolute; overflow: hidden; background: #fff; border-top: 1px dashed rgba(120,120,120,.55); pointer-events: none; box-shadow: 0 -2px 8px rgba(0,0,0,.12); }
 .peek canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
