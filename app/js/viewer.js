@@ -1229,11 +1229,7 @@ function autoturnEditor() {
 }
 window.addEventListener('fs:beat', e => {
   if (!V.open) return;
-  const { beat, bpm } = e.detail || {};
-  if (state.settings.visualMetronome !== false && e.detail.visual) {
-    V.metroBorder.classList.add('on'); V.metroBorder.classList.toggle('accent', beat === 0);
-    setTimeout(() => V.metroBorder.classList.remove('on'), Math.min(120, 30000 / (bpm || 60)));
-  }
+  // The beat strip itself is drawn frame by frame from the audio clock in tools.js
   const sc = V.score;
   if (!sc.autoturn) return;
   const need = sc.beatsPerPage?.[sc.pages[V.page]?.uid];

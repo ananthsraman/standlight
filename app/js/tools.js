@@ -132,6 +132,7 @@ function schedule() {
     }
     if (isBeat) {
       const beat = M.beat, bar = M.bar, bpm = M.bpm;
+      BEATS.push({ t, beat, lit: M.mode !== 'audio' && !muted && lvl > 0, on: Math.min(0.1, beatDur / 2) }); if (BEATS.length > 32) BEATS.shift();
       const delay = Math.max(0, (t - c.currentTime) * 1000);
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent('fs:beat', { detail: { beat, bar, bpm, visual: M.mode !== 'audio' && !muted } }));
@@ -151,15 +152,52 @@ function schedule() {
     }
   }
 }
+// ---------- Visual beat strip ----------
+// Every frame, the strip around the reader is worked out from the audio clock, so it can't drift and a late frame
+// corrects itself. It switches straight on and off: no fade or growth.
+const BEATS = [];
+let lightRaf = 0, frameMs = 1000 / 60, lastFrame = 0, shownLvl = -1;
+// The audio time reaching the speakers at a moment on the performance clock, allowing for output latency where reported
+export function heardTime(perfNow = performance.now()) {
+  const c = audio(), ts = c.getOutputTimestamp?.();
+  if (ts && ts.performanceTime > 0) {
+    const t = ts.contextTime + (perfNow - ts.performanceTime) / 1000;
+    if (Math.abs(t - c.currentTime) < 0.5) return t;
+  }
+  return c.currentTime + (perfNow - performance.now()) / 1000 - (c.outputLatency || 0) - (c.baseLatency || 0);
+}
+// 0 dark, 1 a beat, 2 the first beat of the bar, at an audio time
+export function beatLevelAt(t) {
+  for (let i = BEATS.length - 1; i >= 0; i--) { const b = BEATS[i]; if (b.t <= t) return b.lit && t < b.t + b.on ? (b.beat === 0 ? 2 : 1) : 0; }
+  return 0;
+}
+function lightFrame(ts) {
+  lightRaf = M.running ? requestAnimationFrame(lightFrame) : 0;
+  if (lastFrame) { const d = ts - lastFrame; if (d > 4 && d < 40) frameMs += (d - frameMs) * 0.1; }
+  lastFrame = ts;
+  const el = document.querySelector('#viewer .metro-border'); if (!el) { shownLvl = -1; return; }
+  const show = M.running && M.mode !== 'audio' && state.settings.visualMetronome !== false;
+  // This frame reaches the screen about one frame after ts: light it if it is the frame nearest the beat
+  const shownAt = ts + frameMs, t = show ? heardTime(shownAt + frameMs / 2) : 0;
+  const lvl = show ? beatLevelAt(t) : -1;
+  if (lvl === shownLvl) return;
+  if (lvl > 0 && window.fsBeatLog) { const b = BEATS.findLast(b => b.t <= t); window.fsBeatLog.push({ ms: (heardTime(shownAt) - b.t) * 1000, beat: b.beat, frame: ts }); }
+  shownLvl = lvl;
+  el.classList.toggle('show', lvl >= 0); el.classList.toggle('on', lvl > 0); el.classList.toggle('accent', lvl === 2);
+}
 export function startMetronome() {
   const c = audio();
   if (M.running) return;
   M.running = true; M.beat = 0; M.subIdx = 0; M.bar = 0; M.nextTime = c.currentTime + 0.06;
+  BEATS.length = 0; shownLvl = -1; lastFrame = 0;
   M.timer = setInterval(schedule, 25); schedule();
+  if (!lightRaf) lightRaf = requestAnimationFrame(lightFrame);
   updateMetroUI();
 }
 export function stopMetronome() {
-  M.running = false; clearInterval(M.timer);
+  M.running = false; clearInterval(M.timer); BEATS.length = 0;
+  cancelAnimationFrame(lightRaf); lightRaf = 0; shownLvl = -1;
+  document.querySelector('#viewer .metro-border')?.classList.remove('show', 'on', 'accent');
   $$('.beat').forEach(b => b.classList.remove('now'));
   window.dispatchEvent(new CustomEvent('fs:metronome-stop'));
   updateMetroUI();
@@ -214,6 +252,7 @@ function updateMetroUI() {
     h('div', { class: 'row gap wrap', style: { justifyContent: 'center', marginTop: '8px' } },
       h('label', { class: 'row gap small' }, 'Sound', sel('sound', Object.entries(SOUNDS).map(([k, v]) => [k, v.label]))),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Beat' }, [['audio', 'Hear'], ['visual', 'See'], ['both', 'Both']].map(([k, l]) => h('button', { class: M.mode === k ? 'on' : '', 'aria-pressed': String(M.mode === k), onclick: () => set('mode', k) }, l)))),
+    h('div', { class: 'center tiny muted', style: { marginTop: '4px' } }, M.mode === 'audio' ? 'Hear: clicks only.' : 'In a score, a black strip around the page lights on each beat, amber on beat 1.'),
     h('details', { style: { marginTop: '10px' } }, h('summary', { class: 'small' }, 'Trainer, count-in, swing, polyrhythm…'),
       h('div', { class: 'col gap', style: { marginTop: '8px' } },
         M.sub === 2 ? h('label', { class: 'field' }, `Swing ${Math.round(M.swing * 100)}%`, h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: M.swing, onchange: e => set('swing', +e.target.value) })) : null,

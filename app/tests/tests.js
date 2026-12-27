@@ -653,6 +653,40 @@ test('Bookmark with its own tempo sets the metronome', async () => {
   assert(/\b66\b/.test(t), 'metronome shows 66, panel: ' + t.slice(0, 60)); T.closePanel('metronome'); Vw.closeViewer();
 });
 
+test('Visual beat: a steady black strip lights exactly on the beat, from the audio clock', async () => {
+  const T = await import('../js/tools.js'); await Vw.openScore(S1.id); await sleep(400);
+  T.openTool('metronome'); await sleep(150);
+  const ui = () => document.querySelector('#metro-ui'), modeBtn = l => [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.textContent === l);
+  const beatBtn = i => ui().querySelectorAll('.beat')[i];
+  const strip = document.querySelector('#viewer .metro-border'), bar = document.querySelector('#viewer .vbar');
+  const was = [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.classList.contains('on'))?.textContent || 'Both';
+  try {
+    modeBtn('See').click(); await sleep(50);
+    assert(/black strip/.test(ui().textContent), 'the metronome says in plain words what See does');
+    beatBtn(1).click(); await sleep(50); // beat 2 silent: it should not light
+    window.fsBeatLog = []; T.metronomeCommand('start', 240); await sleep(150);
+    const cs = getComputedStyle(strip), widths = new Set(), colours = new Set();
+    assert(strip.classList.contains('show'), 'the strip shows while the metronome runs in See');
+    eq(cs.pointerEvents, 'none', 'the strip never takes a tap'); eq(cs.transitionDuration, '0s', 'no transition'); eq(cs.animationName, 'none', 'no animation');
+    assert(+cs.zIndex < +getComputedStyle(bar).zIndex, 'the strip sits below the reader bars');
+    const stage = document.querySelector('#viewer .stage').getBoundingClientRect(), t0 = performance.now();
+    while (performance.now() - t0 < 2000) { await new Promise(r => requestAnimationFrame(r)); widths.add(cs.borderTopWidth); colours.add(cs.borderTopColor); }
+    eq([...widths], ['10px'], 'the strip keeps one width'); eq(JSON.stringify(document.querySelector('#viewer .stage').getBoundingClientRect()), JSON.stringify(stage), 'the page never moves');
+    assert(colours.has('rgb(0, 0, 0)') && colours.has('rgb(47, 140, 255)') && colours.has('rgb(255, 176, 32)'), 'black between beats, lit on beats, amber on beat 1: ' + [...colours]);
+    const log = window.fsBeatLog;
+    assert(log.length >= 5, 'beats lit: ' + log.length); assert(!log.some(e => e.beat === 1), 'a silent beat stays dark');
+    assert(log.every(e => Math.abs(e.ms) < 40), 'each light lands near its beat (ms): ' + log.map(e => e.ms.toFixed(1)));
+    eq(T.beatLevelAt(-1), 0, 'dark before the first beat');
+    modeBtn('Hear').click(); await sleep(100); assert(!strip.classList.contains('show'), 'Hear shows no strip');
+    modeBtn('Both').click(); await sleep(100); assert(strip.classList.contains('show'), 'Both shows the strip');
+    T.metronomeCommand('stop'); await sleep(50); assert(!strip.classList.contains('show'), 'gone when the metronome stops');
+  } finally {
+    T.metronomeCommand('stop'); delete window.fsBeatLog;
+    beatBtn(1).click(); await sleep(30); beatBtn(1).click(); await sleep(30); modeBtn(was).click(); T.metronomeCommand('set', 100);
+    T.closePanel('metronome'); Vw.closeViewer();
+  }
+});
+
 test('Bookmarks don\'t trap you: turning past the end continues into the book', async () => {
   const b = [...state.bookmarks.values()].find(x => x.scoreId === S1.id && x.title === 'Study 1 — B section');
   await D.setSetting('twoUp', 'never'); await Vw.openScore(S1.id, { bookmark: b.id }); await sleep(500);
