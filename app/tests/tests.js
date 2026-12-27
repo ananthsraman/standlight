@@ -1172,6 +1172,7 @@ test('Demo library builds from the public-domain kit (7 pieces incl. two histori
   const full = by('Brandenburg Concerto No. 2 — Full Score'), part = by('Brandenburg Concerto No. 2 — Trumpet');
   assert(full.related.includes(part.id) && part.related.includes(full.id), 'score and part linked both ways');
   eq(full.pageCount, 34); eq(part.pageCount, 5);
+  eq(by('O nata lux de lumine').key, 'G minor', 'Tallis key matches its printed two flats (opens on G minor)');
   assert([...state.bookmarks.values()].some(b => b.scoreId === full.id && b.title === 'II. Andante' && b.start === 21));
   const cl = by('Sonatina in C, Op. 36 No. 1'); eq(cl.pageCount, 3); assert(cl.reference.includes('IMSLP #73600'), 'scan source recorded');
   eq([...state.bookmarks.values()].filter(b => b.scoreId === cl.id).map(b => b.title).sort(), ['I. Spiritoso', 'II. Andante', 'III. Vivace']);
