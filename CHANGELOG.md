@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.16.2] - 2026-12-27
+
 ### Fixed
 - The sample score "O nata lux de lumine" was labelled F major, but its edition is printed with two flats and opens on a G minor chord. It is labelled G minor now. A sample library made earlier keeps its old label, which can be edited in the score's details.
 
