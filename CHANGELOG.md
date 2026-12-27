@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-26
+
 ### Fixed
 - The visual metronome strip could cover the edge of the music, such as the final barlines or bar numbers, on cropped pages at phone size. While the strip shows, pages now fit inside it. They are laid out once when the metronome starts and stops, never on a beat.
 - In Autoturn, a number typed in the bars field filled in the beats on screen but wasn't saved, so pages never turned. It is saved now, and reopening shows the bars again.
