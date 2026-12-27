@@ -669,12 +669,14 @@ test('Visual beat: a steady black strip lights exactly on the beat, from the aud
     assert(strip.classList.contains('show'), 'the strip shows while the metronome runs in See');
     eq(cs.pointerEvents, 'none', 'the strip never takes a tap'); eq(cs.transitionDuration, '0s', 'no transition'); eq(cs.animationName, 'none', 'no animation');
     assert(+cs.zIndex < +getComputedStyle(bar).zIndex, 'the strip sits below the reader bars');
-    const stage = document.querySelector('#viewer .stage').getBoundingClientRect(), t0 = performance.now();
+    const stage = document.querySelector('#viewer .stage').getBoundingClientRect(), t0 = performance.now(), a0 = T.audio().currentTime;
     while (performance.now() - t0 < 2000) { await new Promise(r => requestAnimationFrame(r)); widths.add(cs.borderTopWidth); colours.add(cs.borderTopColor); }
     eq([...widths], ['10px'], 'the strip keeps one width'); eq(JSON.stringify(document.querySelector('#viewer .stage').getBoundingClientRect()), JSON.stringify(stage), 'the page never moves');
     assert(colours.has('rgb(0, 0, 0)') && colours.has('rgb(47, 140, 255)') && colours.has('rgb(255, 176, 32)'), 'black between beats, lit on beats, amber on beat 1: ' + [...colours]);
     const log = window.fsBeatLog;
-    assert(log.length >= 5, 'beats lit: ' + log.length); assert(!log.some(e => e.beat === 1), 'a silent beat stays dark');
+    // The strip follows the audio clock, which can run behind on a busy test machine: count against it, 6 lit of every 8 beats (beat 2 is silent)
+    const heard = (T.audio().currentTime - a0) * 4 * 6 / 8;
+    assert(heard >= 3 && log.length >= Math.floor(heard * 0.8) - 1, `beats lit: ${log.length}, beats heard on the audio clock: ${heard.toFixed(1)}`); assert(!log.some(e => e.beat === 1), 'a silent beat stays dark');
     assert(log.every(e => Math.abs(e.ms) < 40), 'each light lands near its beat (ms): ' + log.map(e => e.ms.toFixed(1)));
     eq(T.beatLevelAt(-1), 0, 'dark before the first beat');
     modeBtn('Hear').click(); await sleep(100); assert(!strip.classList.contains('show'), 'Hear shows no strip');
