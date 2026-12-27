@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-26
+
 ### Changed
 - The visual metronome (See or Both) is now a steady black strip around the page that lights on each beat, amber on beat 1, and goes away when the metronome stops. It switches straight on and off with no growing or fading, keeps one width so the page never moves, sits under the reader's bars and never takes a tap. Each frame it is worked out from the audio clock, allowing for the speakers' delay where the browser reports it, so it doesn't drift and lands within half a screen frame of the beat. Silent beats and silent bars stay dark. The metronome says what See does in plain words.
 
