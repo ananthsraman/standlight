@@ -682,9 +682,9 @@ test('Visual beat: a steady black strip lights exactly on the beat, from the aud
     assert(heard >= 3 && log.length >= Math.floor(heard * 0.8) - 1, `beats lit: ${log.length}, beats heard on the audio clock: ${heard.toFixed(1)}`); assert(!log.some(e => e.beat === 1), 'a silent beat stays dark');
     assert(log.every(e => Math.abs(e.ms) < 40), 'each light lands near its beat (ms): ' + log.map(e => e.ms.toFixed(1)));
     eq(T.beatLevelAt(-1), 0, 'dark before the first beat');
-    modeBtn('Hear').click(); await sleep(100); assert(!strip.classList.contains('show'), 'Hear shows no strip');
-    modeBtn('Both').click(); await sleep(100); assert(strip.classList.contains('show'), 'Both shows the strip');
-    T.metronomeCommand('stop'); await sleep(50); assert(!strip.classList.contains('show'), 'gone when the metronome stops');
+    modeBtn('Hear').click(); await until(() => !strip.classList.contains('show')); assert(!strip.classList.contains('show'), 'Hear shows no strip');
+    modeBtn('Both').click(); await until(() => strip.classList.contains('show')); assert(strip.classList.contains('show'), 'Both shows the strip');
+    T.metronomeCommand('stop'); await until(() => !strip.classList.contains('show')); assert(!strip.classList.contains('show'), 'gone when the metronome stops');
   } finally {
     T.metronomeCommand('stop'); delete window.fsBeatLog;
     beatBtn(1).click(); await sleep(30); beatBtn(1).click(); await sleep(30); modeBtn(was).click(); T.metronomeCommand('set', 100);
