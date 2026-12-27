@@ -174,15 +174,16 @@ export async function show(first = false, dir = 0) {
   // Space kept clear for the annotation toolbar, so it never covers the music
   const rt = V.annotating ? (V.reserveTop || 0) : 0, rb = V.annotating ? (V.reserveBottom || 0) : 0;
   const si = safeInsets(), top = Math.max(rt, si.t), bottom = Math.max(rb, si.b);
-  const W = innerWidth, H = innerHeight - top - bottom;
-  V.topInset = top;
-  const pad = 0;
+  // While the visual beat strip shows, pages fit inside it so it never covers music (laid out once at start and stop, never per beat)
+  const pad = V.stripPad || 0;
+  const W = innerWidth, H = innerHeight - Math.max(top, pad) - Math.max(bottom, pad);
+  V.topInset = Math.max(top, pad);
   let peekH = 0;
   const specs = [];
   if (mode === 'two') {
     let a = V.page, b = a + 1 <= V.range[1] ? a + 1 : null;
     const sa = await sizeOf(a), sb = b != null ? await sizeOf(b) : sa;
-    const scale = Math.min((W / 2) / sa.w, H / sa.h, (W / 2) / sb.w, H / sb.h);
+    const scale = Math.min((W / 2 - pad) / sa.w, H / sa.h, (W / 2 - pad) / sb.w, H / sb.h);
     const wa = sa.w * scale, ha = sa.h * scale, wb = sb.w * scale, hb = sb.h * scale;
     const total = wa + (b != null ? wb : wa);
     const x0 = (W - total) / 2;
@@ -204,7 +205,7 @@ export async function show(first = false, dir = 0) {
       specs.push({ idx: V.page + 1, x: spec.x, y: spec.y, w: spec.w, h: spec.h, scale: Math.min(spec.w / s2.w, spec.h / s2.h), clipTop: true });
     } else specs.push(spec);
   }
-  if (top) for (const sp of specs) sp.y += top;
+  if (V.topInset) for (const sp of specs) sp.y += V.topInset;
   if (token !== V.token) return;
   // Build new slots, render, then swap (no flicker)
   const slots = await Promise.all(specs.map(sp => buildSlot(sp)));
@@ -318,7 +319,7 @@ function prefetch() {
 // Continuous vertical scroll mode — the fastest way to fly through a long score
 async function showScroll(first) {
   const W = innerWidth;
-  const colW = Math.min(W - 16, state.settings.scrollWidth || W - 16);
+  const m = Math.max(8, V.stripPad || 0), colW = Math.min(W - 2 * m, state.settings.scrollWidth || W - 2 * m);
   const col = h('div', { class: 'scroll-col', style: { width: colW + 'px', paddingTop: scrollTopPad(V.chrome) + 'px', paddingBottom: (160 + safeInsets().b) + 'px' } });
   const slots = [];
   for (let i = V.range[0]; i <= V.range[1]; i++) {
@@ -1211,13 +1212,14 @@ export function displayOptions() {
 }
 
 // ---------- Autoturn (metronome-driven) & auto-scroll ----------
-function autoturnEditor() {
+export function autoturnEditor() {
   const sc = V.score;
   sc.beatsPerPage = sc.beatsPerPage || {};
   const bpb = parseInt((sc.timeSig || '4/4').split('/')[0]) || 4;
   const rows = sc.pages.map((p, i) => {
     const inp = h('input', { type: 'number', value: sc.beatsPerPage[p.uid] || '', placeholder: 'beats', style: { width: '90px' } });
-    const meas = h('input', { type: 'number', placeholder: 'bars', style: { width: '80px' }, oninput: () => { inp.value = (+meas.value || 0) * bpb; } });
+    const beats = sc.beatsPerPage[p.uid];
+    const meas = h('input', { type: 'number', placeholder: 'bars', value: beats && beats % bpb === 0 ? beats / bpb : '', style: { width: '80px' }, oninput: () => { inp.value = (+meas.value || 0) * bpb || ''; sc.beatsPerPage[p.uid] = +inp.value || 0; } });
     inp.addEventListener('input', () => { sc.beatsPerPage[p.uid] = +inp.value || 0; });
     return h('div', { class: 'row gap', style: { margin: '4px 0' } }, h('span', { style: { width: '70px' } }, 'Page ' + (i + 1)), meas, h('span', { class: 'muted small' }, '× ' + bpb + ' ='), inp);
   });
@@ -1240,6 +1242,7 @@ window.addEventListener('fs:beat', e => {
   if (V.beatCount >= need) { V.beatCount = 0; next(); }
 });
 window.addEventListener('fs:metronome-stop', () => { V.beatCount = 0; });
+window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) show(); });
 window.addEventListener('fs:turn', e => { if (V.open) (e.detail > 0 ? next() : prev()); });
 
 function startAutoscroll() {

@@ -671,6 +671,9 @@ test('Visual beat: a steady black strip lights exactly on the beat, from the aud
     assert(+cs.zIndex < +getComputedStyle(bar).zIndex, 'the strip sits below the reader bars');
     const stage = document.querySelector('#viewer .stage').getBoundingClientRect(), t0 = performance.now(), a0 = T.audio().currentTime;
     while (performance.now() - t0 < 2000) { await new Promise(r => requestAnimationFrame(r)); widths.add(cs.borderTopWidth); colours.add(cs.borderTopColor); }
+    const inside = r => r.left >= 10 - 0.5 && r.top >= 10 - 0.5 && r.right <= innerWidth - 10 + 0.5 && r.bottom <= innerHeight - 10 + 0.5;
+    const slots = [...document.querySelectorAll('#viewer .pageslot')].map(e => e.getBoundingClientRect());
+    assert(slots.length && slots.every(inside), 'the page sits inside the strip, so it covers no music: ' + slots.map(r => [r.left, r.top, r.right, r.bottom].map(Math.round)).join(' | ') + ' in ' + innerWidth + 'x' + innerHeight);
     eq([...widths], ['10px'], 'the strip keeps one width'); eq(JSON.stringify(document.querySelector('#viewer .stage').getBoundingClientRect()), JSON.stringify(stage), 'the page never moves');
     assert(colours.has('rgb(0, 0, 0)') && colours.has('rgb(47, 140, 255)') && colours.has('rgb(255, 176, 32)'), 'black between beats, lit on beats, amber on beat 1: ' + [...colours]);
     const log = window.fsBeatLog;
@@ -687,6 +690,23 @@ test('Visual beat: a steady black strip lights exactly on the beat, from the aud
     beatBtn(1).click(); await sleep(30); beatBtn(1).click(); await sleep(30); modeBtn(was).click(); T.metronomeCommand('set', 100);
     T.closePanel('metronome'); Vw.closeViewer();
   }
+});
+
+test('Autoturn: typing bars saves the beats for each page', async () => {
+  await Vw.openScore(S1.id); await sleep(300);
+  const sc = state.scores.get(S1.id), before = JSON.stringify(sc.beatsPerPage || {}), was = sc.autoturn;
+  try {
+    sc.beatsPerPage = {}; Vw.autoturnEditor(); await sleep(150);
+    const wrap = [...document.querySelectorAll('.sheet-wrap')].pop(), bars = wrap.querySelectorAll('input[placeholder=bars]');
+    bars[0].value = '3'; bars[0].dispatchEvent(new Event('input', { bubbles: true }));
+    eq(wrap.querySelector('input[placeholder=beats]').value, '12', 'beats filled from bars (4/4)');
+    [...wrap.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save').click(); await sleep(200);
+    eq(state.scores.get(S1.id).beatsPerPage?.[sc.pages[0].uid], 12, 'bars typed are saved as beats');
+    Vw.autoturnEditor(); await sleep(150);
+    const again = [...document.querySelectorAll('.sheet-wrap')].pop();
+    eq(again.querySelector('input[placeholder=bars]').value, '3', 'reopening shows the bars');
+    closeSheets();
+  } finally { const s2 = state.scores.get(S1.id); s2.beatsPerPage = JSON.parse(before); s2.autoturn = was; await D.saveScore(s2); closeSheets(); Vw.closeViewer(); }
 });
 
 test('Bookmarks don\'t trap you: turning past the end continues into the book', async () => {

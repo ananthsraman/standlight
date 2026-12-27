@@ -156,7 +156,9 @@ function schedule() {
 // Every frame, the strip around the reader is worked out from the audio clock, so it can't drift and a late frame
 // corrects itself. It switches straight on and off: no fade or growth.
 const BEATS = [];
-let lightRaf = 0, frameMs = 1000 / 60, lastFrame = 0, shownLvl = -1;
+let lightRaf = 0, frameMs = 1000 / 60, lastFrame = 0, shownLvl = -1, stripOn = false;
+// The reader fits its pages inside the strip while it shows
+const setStrip = on => { if (on !== stripOn) { stripOn = on; window.dispatchEvent(new CustomEvent('fs:beat-strip', { detail: on })); } };
 // The audio time reaching the speakers at a moment on the performance clock, allowing for output latency where reported
 export function heardTime(perfNow = performance.now()) {
   const c = audio(), ts = c.getOutputTimestamp?.();
@@ -177,6 +179,7 @@ function lightFrame(ts) {
   lastFrame = ts;
   const el = document.querySelector('#viewer .metro-border'); if (!el) { shownLvl = -1; return; }
   const show = M.running && M.mode !== 'audio' && state.settings.visualMetronome !== false;
+  setStrip(show);
   // This frame reaches the screen about one frame after ts: light it if it is the frame nearest the beat
   const shownAt = ts + frameMs, t = show ? heardTime(shownAt + frameMs / 2) : 0;
   const lvl = show ? beatLevelAt(t) : -1;
@@ -197,7 +200,7 @@ export function startMetronome() {
 export function stopMetronome() {
   M.running = false; clearInterval(M.timer); BEATS.length = 0;
   cancelAnimationFrame(lightRaf); lightRaf = 0; shownLvl = -1;
-  document.querySelector('#viewer .metro-border')?.classList.remove('show', 'on', 'accent');
+  document.querySelector('#viewer .metro-border')?.classList.remove('show', 'on', 'accent'); setStrip(false);
   $$('.beat').forEach(b => b.classList.remove('now'));
   window.dispatchEvent(new CustomEvent('fs:metronome-stop'));
   updateMetroUI();
