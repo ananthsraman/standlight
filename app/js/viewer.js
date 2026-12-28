@@ -516,19 +516,22 @@ function pastEdge(dir) {
   if (!to) { V._endTap = 0; flashEdge(dir); say(dir > 0 ? (pl ? 'End of ' + pl.title : 'End of score') : 'Start of score', 1500, undefined, { key: 'edge' }); return; }
   if (V._endTap === dir) { V._endTap = 0; return dir > 0 ? nextItem() : prevItem(); }
   V._endTap = dir; flashEdge(dir);
-  say(dir > 0 ? `End of score. The next turn opens ${to.title}` : `Start of score. Turning back again opens ${to.title}`, 2500, undefined, { key: 'edge' });
+  // Placeholders between here and the next piece (an interval, a talk) are named now, before the turn, not over the next piece
+  const gap = dir > 0 ? pl.items.slice(pl.index + 1, pl.items.indexOf(to)).map(x => x.title) : [];
+  say(dir > 0 ? `End of score. ${gap.length ? 'Next: ' + gap.join(', ') + ', then ' + to.title + '. The next turn opens it' : 'The next turn opens ' + to.title}` : `Start of score. Turning back again opens ${to.title}`, gap.length ? 4000 : 2500, undefined, { key: 'edge' });
 }
 async function nextItem() {
   const pl = playsThrough(V.ctx) ? V.playlist : null; // the N key too: only a setlist or Play All has a next piece
   if (!pl) { flashEdge(1); return; }
   let i = pl.index + 1;
-  while (i < pl.items.length && pl.items[i].kind === 'placeholder') { say('Next: ' + pl.items[i].title, 3000); i++; }
+  const gap = [];
+  while (i < pl.items.length && pl.items[i].kind === 'placeholder') { gap.push(pl.items[i].title); i++; }
   if (i >= pl.items.length) { say('End of ' + pl.title); flashEdge(1); return; }
   const it = pl.items[i];
   const keep = { ...V.ctx, index: i, page: undefined, bookmark: it.bookmarkId, fromStart: true };
   if (pl.setlistId) keep.setlist = pl.setlistId; else keep.list = pl.items.map(x => x.scoreId);
   await openScore(it.scoreId, keep);
-  say(`${i + 1}/${pl.items.length} · ${it.title}`, 1500);
+  say(`${gap.length ? 'After ' + gap.join(', ') + ': ' : ''}${i + 1}/${pl.items.length} · ${it.title}`, gap.length ? 2500 : 1500);
 }
 async function prevItem() {
   const pl = playsThrough(V.ctx) ? V.playlist : null;
