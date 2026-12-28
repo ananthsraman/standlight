@@ -502,6 +502,25 @@ test('Stage lock blocks menus/markings but still turns pages', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(300); eq(Vw.V.page, 1, 'page turned');
   Vw.closeViewer(); await D.setSetting('stageLock', false); await D.setSetting('twoUp', 'auto');
 });
+test('Setlist: an interval between pieces is named before the turn, not over the next piece', async () => {
+  const L = await import('../js/library.js'); await D.setSetting('twoUp', 'never');
+  const S2 = (await I.addPdf(await makePdf(2, 'After the break'), { name: 'After the break.pdf', path: 'Tests/Interval', dedupe: false })).score;
+  const sl = { id: D.uid('l_'), title: 'Recital', createdAt: Date.now(), sort: 'manual', smart: null, items: [{ type: 'score', id: S1.id }, { type: 'placeholder', title: 'Interval' }, { type: 'score', id: S2.id }] };
+  await D.saveSetlist(sl);
+  const texts = () => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent);
+  const right = async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(900); };
+  try {
+    L.playSetlist(sl); await sleep(700); Vw.goPage(Vw.V.range[1]); await sleep(300);
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    await right(); eq(Vw.V.score.id, S1.id, 'first turn past the end stays');
+    const edge = texts().find(t => /End of score/.test(t)) || '';
+    assert(edge.includes('Interval') && edge.indexOf('Interval') < edge.indexOf(S2.title), 'the edge message names the interval before the next piece: ' + edge);
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    await right(); eq(Vw.V.score.id, S2.id, 'second turn opens the piece after the interval');
+    assert(!texts().some(t => /^Next: Interval/.test(t)), 'no "Next: Interval" over the piece that follows it: ' + texts().join(' | '));
+  } finally { await Vw.closeViewer(); await D.deleteSetlist?.(sl.id); }
+});
+
 test('Performance mode: off by default, then Stage Lock, quiet, and a next-piece hint on the last page', async () => {
   eq(D.DEFAULT_SETTINGS.performanceMode, false, 'off by default');
   const L = await import('../js/library.js'); await D.setSetting('twoUp', 'never');
