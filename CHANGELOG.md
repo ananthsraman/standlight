@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.16.3] - 2026-12-28
+
 ### Fixed
 - In a setlist, a placeholder between pieces, such as an interval, was announced only after the turn, as "Next: Interval" over the following piece, so it read as if it came after that piece. The end-of-score message now names it before the turn ("Next: Interval, then Cello Suite No. 1"), and the piece opens with "After Interval: 4/4 · Cello Suite No. 1".
 
