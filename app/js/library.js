@@ -317,7 +317,7 @@ export function installBanner({ ios = isIOS(), standalone = isStandalone() } = {
 export function __untuckInstall() { installTucked = false; } // tests: a new launch
 function renderHome(content, top) {
   topbar(top, { title: 'Home' });
-  const recent = (state.settings.recent || []).map(r => r.type === 'score' ? state.scores.get(r.id) : null).filter(s => s && !s.deletedAt).slice(0, 14);
+  const recent = M.recentItems().slice(0, 14);
   const pins = state.settings.pins || [];
   const all = M.liveScores();
   const banner = [];
@@ -337,7 +337,7 @@ function renderHome(content, top) {
   import('./app.js').then(a => { if (a.backupDue()) $('#home-banner')?.replaceChildren(h('div', { class: 'banner' }, icon('cloud'), h('div', { class: 'grow' }, h('b', {}, 'Time for a backup. '), `Last backup: ${fmtAgo(state.settings.lastBackup)}. Save your whole library to iCloud, a USB drive or Google Drive.`), btn('Back Up Now', () => go({ name: 'backup' }), { class: 'primary sm' }))); });
   content.replaceChildren(installBanner() || '',
     h('div', { id: 'home-banner' }),
-    recent.length ? [h('div', { class: 'section-h' }, 'Recently Opened'), h('div', { class: 'hero' }, recent.map(s => scoreCard(s, { list: recent.map(x => x.id) })))] : null,
+    recent.length ? [h('div', { class: 'section-h' }, 'Recently Opened'), h('div', { class: 'hero' }, recentEls(recent, false))] : null,
     (() => { const sls = [...state.setlists.values()].sort((a, b) => (b.playedAt || b.updatedAt || 0) - (a.playedAt || a.updatedAt || 0)).slice(0, 5);
       return sls.length ? [h('div', { class: 'section-h' }, 'Setlists', h('span', { class: 'grow' }), btn('See All', () => go({ name: 'setlists' }), { class: 'sm ghost' })),
         h('div', { class: 'list' }, sls.map(sl => h('div', { class: 'lrow', onclick: () => go({ name: 'setlist', id: sl.id }) },
@@ -504,10 +504,28 @@ export function folderMenu(anchor, f) {
   ], { title: f });
 }
 
+// A Recent entry (score, bookmark or setlist) as a card or a row; each opens as it does on its own page
+function entryCard(thumb, title, sub, label, onclick) {
+  const el = h('div', { class: 'card', role: 'button', 'aria-label': label, onclick }, h('div', { class: 'thumb' }, ...thumb), h('div', { class: 't' }, title), h('div', { class: 'c ellipsis' }, sub));
+  el.tabIndex = 0;
+  return el;
+}
+function recentEl(e, asRow, ctx) {
+  const x = e.item;
+  if (e.type === 'score') return (asRow ? scoreRow : scoreCard)(x, ctx);
+  if (e.type === 'setlist') return asRow ? setlistRow(x) : entryCard([h('div', { class: 'ph' }, icon(x.smart ? 'smart' : 'setlist', 28))], x.title, 'Setlist', `Setlist, ${x.title}`, () => go({ name: 'setlist', id: x.id }));
+  const s = state.scores.get(x.scoreId);
+  return asRow ? bookmarkRow(x) : entryCard([thumbEl(s), h('div', { class: 'fav' }, icon('bookmark', 18))], x.title, s.title, `Bookmark, ${x.title}, in ${s.title}`, () => openScore(s.id, { bookmark: x.id }));
+}
+function recentEls(entries, asRow) {
+  const ctx = { list: entries.filter(e => e.type === 'score').map(e => e.item.id), showPath: true };
+  return entries.map(e => recentEl(e, asRow, ctx));
+}
 function renderRecent(content, top) {
   topbar(top, { title: 'Recent' });
-  const items = (state.settings.recent || []).map(r => r.type === 'score' ? state.scores.get(r.id) : null).filter(s => s && !s.deletedAt);
-  content.replaceChildren(collection(items, { noSort: true, showPath: true }) || empty('clock', 'Nothing played yet', 'Scores you open appear here.'));
+  const items = M.recentItems(), asRow = state.settings.libraryView === 'list';
+  items.forEach(e => e.type === 'score' && shownIds.add(e.item.id));
+  content.replaceChildren(items.length ? h('div', { class: asRow ? 'list' : 'grid' }, recentEls(items, asRow)) : empty('clock', 'Nothing played yet', 'Scores, bookmarks and setlists you open appear here.'));
 }
 function renderFavorites(content, top) {
   topbar(top, { title: 'Favorites', actions: [btn('Pin', () => pin({ type: 'search', ref: 'is:favorite', title: 'Favorites' }), { icon: 'pin', class: 'sm' })] });
@@ -528,8 +546,8 @@ function renderSearch(content, top, r) {
     r.q = q; try { sessionStorage.setItem('fs.route', JSON.stringify(r)); } catch { } rememberPlace({ route: r });
     if (q === 'is:favorite') { out.replaceChildren(collection(M.liveScores().filter(s => s.favorite), { showPath: true })); return; }
     if (!q) {
-      const rec = (state.settings.recent || []).map(x => x.type === 'score' ? state.scores.get(x.id) : null).filter(s => s && !s.deletedAt).slice(0, 12);
-      out.replaceChildren(h('div', { class: 'section-h' }, 'Recent'), rec.length ? h('div', { class: 'list' }, rec.map(s => scoreRow(s, { showPath: true }))) : h('p', { class: 'muted' }, 'Type to search your whole library.'));
+      const rec = M.recentItems().slice(0, 12);
+      out.replaceChildren(h('div', { class: 'section-h' }, 'Recent'), rec.length ? h('div', { class: 'list' }, recentEls(rec, true)) : h('p', { class: 'muted' }, 'Type to search your whole library.'));
       return;
     }
     const res = M.search(q, { deep: deepBox.checked });
@@ -729,8 +747,9 @@ export function editSmart(sl) {
 }
 
 // ---------- Bookmarks ----------
-function bookmarkList(bms) {
-  return h('div', { class: 'list' }, bms.map(b => {
+function bookmarkList(bms) { return h('div', { class: 'list' }, bms.map(bookmarkRow)); }
+function bookmarkRow(b) {
+  {
     const s = state.scores.get(b.scoreId);
     const el = h('div', { class: 'lrow', onclick: () => openScore(b.scoreId, { bookmark: b.id }) },
       s?.thumb ? h('img', { alt: '', class: 'mini', src: s.thumb }) : h('div', { class: 'mini' }),
@@ -749,7 +768,7 @@ function bookmarkList(bms) {
     el.addEventListener('contextmenu', e => { e.preventDefault(); bm(); });
     longPress(el, bm);
     return el;
-  }));
+  }
 }
 function renderBookmarks(content, top) {
   topbar(top, { title: 'Bookmarks' });
