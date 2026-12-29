@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.16.4] - 2026-12-28
+
 ### Fixed
 - Recent listed only scores. A bookmark opened (such as one piece in a big book) now appears under its own name with its score's name below, and opens at its pages; a setlist played appears as the setlist, once, rather than as each piece it plays through. Home's Recently Opened, the empty Search page, and the reader's Library menu and Jump To list them too. Deleted bookmarks and setlists are left out, and existing Recent lists keep working.
 
