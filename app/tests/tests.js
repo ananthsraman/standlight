@@ -2504,6 +2504,62 @@ test('Menus work from the keyboard: focus starts inside, arrows move, Escape ret
   assert(Vw.V.open, 'the score stays open');
   await Vw.closeViewer();
 });
+test('Recent: a bookmark or setlist opened is listed as itself, newest first, and opens as it does elsewhere', async () => {
+  const keep = D.state.settings.recent; await D.setSetting('recent', []);
+  const A = await import('../js/app.js');
+  const book = await addScore(6, 'Recent Big Book.pdf'), solo = await addScore(2, 'Recent Solo.pdf'), other = await addScore(2, 'Recent Other.pdf'), loose = await addScore(2, 'Recent Loose.pdf');
+  const bm = { id: D.uid('b_'), scoreId: book.id, title: 'Recent Etude 3', start: 3, end: 4, createdAt: Date.now() }; await D.saveBookmark(bm);
+  const sl = { id: D.uid('l_'), title: 'Recent Gig', folder: '', createdAt: Date.now(), smart: null, sort: 'manual', items: [{ type: 'score', id: solo.id }, { type: 'score', id: other.id }] }; await D.saveSetlist(sl);
+  const rows = () => [...document.querySelectorAll('#content .lrow, #content .card')].map(r => r.textContent);
+  try {
+    await Vw.openScore(loose.id); await sleep(200); await Vw.closeViewer();
+    await Vw.openScore(book.id, { bookmark: bm.id }); await sleep(200); await Vw.closeViewer();
+    L.playSetlist(sl); await until(() => Vw.V.open && Vw.V.score?.id === solo.id, 3000);
+    await Vw.openScore(other.id, { ...Vw.V.ctx, index: 1, page: undefined, fromStart: true }); await sleep(200); // the next piece, as a play-through opens it
+    await Vw.closeViewer();
+    const r = D.state.settings.recent.map(x => x.type + ':' + x.id);
+    eq(r.slice(0, 3).join(), ['setlist:' + sl.id, 'bookmark:' + bm.id, 'score:' + loose.id].join(), 'the setlist, then the bookmark, then the score');
+    assert(![book.id, solo.id, other.id].some(id => r.includes('score:' + id)), 'no second entry for the bookmark\'s score or the setlist\'s pieces: ' + r.join());
+    for (const view of ['grid', 'list']) {
+      await D.setSetting('libraryView', view); A.go({ name: 'home' }); await sleep(150); A.go({ name: 'recent' }); await sleep(300);
+      const t = rows();
+      assert(t[0]?.includes('Recent Gig') && t[1]?.includes('Recent Etude 3') && t[1]?.includes('Recent Big Book') && t[2]?.includes('Recent Loose'), `Recent page (${view}): ` + JSON.stringify(t.slice(0, 3)));
+    }
+    // tapping the bookmark opens at its page and range
+    document.querySelectorAll('#content .lrow')[1].click(); await until(() => Vw.V.open, 3000); await sleep(200);
+    eq(Vw.V.bookmark?.id, bm.id, 'opened as the bookmark'); eq(Vw.V.page, 2, 'at its first page'); eq(Vw.V.range.join(), '2,3', 'limited to its pages');
+    // inside the reader, the Library menu and Jump To list the new kinds by name
+    Vw.V.topBar.querySelector('button[aria-label="Library"]').click(); await sleep(100);
+    const menuT = [...document.querySelectorAll('.popmenu button, .popmenu .mi, .popmenu [role=menuitem]')].map(e => e.textContent).join('|');
+    assert(menuT.includes('Recent Gig') && menuT.includes('Recent Loose') && !menuT.includes('Recent Etude 3'), 'Library menu: ' + menuT);
+    closeSheets();
+    Vw.quickSwitcher(); await sleep(200);
+    const jt = [...document.querySelectorAll('.sheet .list .lrow')].map(e => e.textContent).join('|');
+    assert(jt.includes('Recent Gig') && jt.includes('Recent Loose'), 'Jump To: ' + jt);
+    closeSheets(); await Vw.closeViewer();
+    // tapping the setlist opens it as the Setlists page does
+    A.go({ name: 'recent' }); await sleep(300);
+    [...document.querySelectorAll('#content .lrow')].find(e => e.textContent.includes('Recent Gig')).click(); await sleep(300);
+    eq(A.app.route.name + ':' + A.app.route.id, 'setlist:' + sl.id, 'the setlist opens');
+    // Home and the empty Search page show them too
+    await D.setSetting('libraryView', 'grid'); A.go({ name: 'home' }); await sleep(300);
+    const home = [...document.querySelectorAll('#content .hero .card')].map(c => c.textContent);
+    assert(home[0]?.includes('Recent Etude 3') && home[1]?.includes('Recent Gig'), 'Home (the bookmark was opened again since) Recently Opened: ' + JSON.stringify(home.slice(0, 3)));
+    A.go({ name: 'search', q: '' }); await sleep(300);
+    const srch = rows().join('|');
+    assert(srch.includes('Recent Gig') && srch.includes('Recent Etude 3'), 'Search: ' + srch.slice(0, 200));
+    // gone ones are left out, old entries without a type are still scores, a broken entry breaks nothing
+    D.state.bookmarks.delete(bm.id); await D.db.del('bookmarks', bm.id);
+    D.state.setlists.delete(sl.id); await D.db.del('setlists', sl.id);
+    await D.setSetting('recent', [null, { id: solo.id }, ...D.state.settings.recent]);
+    A.go({ name: 'home' }); await sleep(150); A.go({ name: 'recent' }); await sleep(300);
+    const after = rows();
+    assert(!after.some(t => t.includes('Recent Gig') || t.includes('Recent Etude 3')), 'deleted setlist and bookmark left out: ' + JSON.stringify(after));
+    assert(after[0]?.includes('Recent Solo') && after[1]?.includes('Recent Loose'), 'an entry without a type is a score: ' + JSON.stringify(after.slice(0, 2)));
+    await M.pushRecent('score', loose.id);
+    eq(D.state.settings.recent.filter(x => x && x.id === loose.id).length, 1, 'no duplicates');
+  } finally { closeSheets(); await Vw.closeViewer(); await D.setSetting('libraryView', 'grid'); await D.setSetting('recent', keep || []); }
+});
 test('Jump To lists recent scores before anything is typed, and Enter opens the first result', async () => {
   const keep = D.state.settings.recent;
   const a = await addScore(2, 'Jump A.pdf'), b = await addScore(2, 'Jump B.pdf'), c = await addScore(2, 'Zygote Etude.pdf');

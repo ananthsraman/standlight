@@ -4,7 +4,7 @@
 import { state, saveScore, saveBookmark, getAnnotations, uid, db, notify, setSetting, rememberPlace } from './db.js';
 import { ensurePages, pageSize, renderEntry, cropFor, clearRenderCache } from './pdf.js';
 import { h, icon, btn, menu, toast, sheet, promptDlg, confirmDlg, $, $$, clamp, fmtDur, debounce, LABEL_COLORS, norm, closeMenus, closeTopSheet, reduceMotion, scrollBehavior } from './util.js';
-import { expandSetlist, pushRecent } from './model.js';
+import { expandSetlist, pushRecent, recentItems } from './model.js';
 import { drawItems, loadItemImages } from './annotate-draw.js';
 import { drawSpots } from './spots.js';
 
@@ -41,7 +41,9 @@ export async function openScore(id, ctx = {}) {
     V.playlist = { title: ctx.listTitle || 'List', items: ctx.list.map(i => ({ kind: 'score', scoreId: i, title: state.scores.get(i)?.title })), index: ctx.list.includes(id) ? ctx.list.indexOf(id) : (ctx.index || 0) };
   }
   score.openedAt = Date.now(); score.playCount = (score.playCount || 0) + 1;
-  saveScore(score); pushRecent('score', id);
+  saveScore(score);
+  // Recent lists what was opened: a setlist play-through as the setlist (not each piece), a bookmark as itself
+  if (V.playlist?.setlistId) pushRecent('setlist', V.playlist.setlistId); else if (V.bookmark) pushRecent('bookmark', V.bookmark.id); else pushRecent('score', id);
   buildDOM();
   // The open score names the tab, history entry and VoiceOver's main area
   V.el.setAttribute('role', 'main'); V.el.setAttribute('aria-label', score.title || 'Score');
@@ -968,13 +970,24 @@ export async function openImported(scores) {
   await openScore(s.id);
   if (scores.length > 1) toast(`Opened ${s.title}. The other ${scores.length - 1} are in the Library.`);
 }
+// Recent, less what is open now
+const RECENT_ICON = { score: 'music', bookmark: 'bookmark', setlist: 'setlist' };
+function recentHere() {
+  const open = e => V.open && e.item.id === (e.type === 'score' ? V.score?.id : e.type === 'bookmark' ? V.bookmark?.id : V.playlist?.setlistId);
+  return recentItems().filter(e => !open(e));
+}
+function openRecent(e) {
+  if (e.type === 'bookmark') return openScore(e.item.scoreId, { bookmark: e.item.id });
+  if (e.type === 'setlist') return import('./library.js').then(l => l.playSetlist(e.item));
+  return openScore(e.item.id);
+}
 function libraryMenu(anchor) {
-  const recent = (state.settings.recent || []).map(r => state.scores.get(r.id)).filter(s => s && !s.deletedAt && s.id !== V.score.id).slice(0, 10);
+  const recent = recentHere().slice(0, 10);
   menu(anchor, [
     { label: 'Back to Library', icon: 'library', fn: () => closeViewer() },
     { label: 'Search Library…', icon: 'search', fn: () => quickSwitcher() },
     { label: 'Import Music…', icon: 'import', fn: () => importFromReader() },
-    ...(recent.length ? ['-', ...recent.map(s => ({ label: s.title, icon: 'music', fn: () => openScore(s.id) }))] : []),
+    ...(recent.length ? ['-', ...recent.map(e => ({ label: e.item.title, icon: RECENT_ICON[e.type], hint: e.type === 'bookmark' ? state.scores.get(e.item.scoreId)?.title : '', fn: () => openRecent(e) }))] : []),
   ], { title: recent.length ? 'Recent' : 'Library' });
 }
 export function quickSwitcher() {
@@ -984,10 +997,10 @@ export function quickSwitcher() {
     const M = await import('./model.js');
     // Nothing typed yet: the scores opened most recently (not the one already open)
     if (!input.value.trim()) {
-      const here = V.open ? V.score?.id : null;
-      const recent = (state.settings.recent || []).map(x => state.scores.get(x.id)).filter(s => s && !s.deletedAt && s.id !== here).slice(0, 10);
+      const recent = recentHere().slice(0, 10);
       list.replaceChildren(...(recent.length ? [h('div', { class: 'group-title', role: 'heading', 'aria-level': 3 }, 'Recent')] : []),
-        ...recent.map(s => h('div', { class: 'lrow', onclick: () => { sh.close(); openScore(s.id); } }, icon('music', 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, s.title), h('div', { class: 'sub' }, s.path)))));
+        ...recent.map(e => h('div', { class: 'lrow', onclick: () => { sh.close(); openRecent(e); } }, icon(RECENT_ICON[e.type], 18), h('div', { class: 'grow' }, h('div', { class: 'ttl' }, e.item.title),
+          h('div', { class: 'sub' }, e.type === 'bookmark' ? state.scores.get(e.item.scoreId)?.title : e.type === 'setlist' ? 'Setlist' : e.item.path)))));
       return;
     }
     const r = M.search(input.value);

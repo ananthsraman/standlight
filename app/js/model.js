@@ -213,8 +213,24 @@ export async function newSetlist(title, folder = '') {
 }
 
 // ---------- Recents ----------
+// What Recent lists: scores, bookmarks and setlists, newest first, each once. Gone or trashed ones are left out;
+// an entry with no type (older lists) is a score.
+export function recentItems() {
+  const out = [], seen = new Set();
+  for (const r of state.settings.recent || []) {
+    if (!r || !r.id) continue;
+    const type = r.type || 'score', key = type + ':' + r.id;
+    if (seen.has(key)) continue;
+    let item = null;
+    if (type === 'score') { const s = state.scores.get(r.id); if (s && !s.deletedAt) item = s; }
+    else if (type === 'bookmark') { const b = state.bookmarks.get(r.id), s = b && state.scores.get(b.scoreId); if (s && !s.deletedAt) item = b; }
+    else if (type === 'setlist') item = state.setlists.get(r.id) || null;
+    if (item) { seen.add(key); out.push({ type, item }); }
+  }
+  return out;
+}
 export async function pushRecent(type, id) {
-  const r = (state.settings.recent || []).filter(x => !(x.type === type && x.id === id));
+  const r = (state.settings.recent || []).filter(x => x && x.id && !((x.type || 'score') === type && x.id === id));
   r.unshift({ type, id, at: Date.now() });
   state.settings.recent = r.slice(0, 40);
   await db.put('settings', { key: 'recent', value: state.settings.recent });
