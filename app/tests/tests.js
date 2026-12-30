@@ -750,6 +750,25 @@ test('Line up the light: a saved shift moves the strip later or earlier against 
   }
 });
 
+test('A tool panel left off screen by a rotation comes back, and opening it again brings it into view', async () => {
+  const T = await import('../js/tools.js');
+  T.openTool('metronome'); await sleep(150);
+  const el = () => document.querySelector('#metro-ui').closest('.fpanel');
+  const onScreen = () => { const r = el().getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.top <= innerHeight - 60; };
+  const where = () => { const r = el().getBoundingClientRect(); return [r.left, r.top, r.right].map(Math.round) + ' in ' + innerWidth + 'x' + innerHeight; };
+  try {
+    assert(onScreen(), 'opens on screen: ' + where());
+    // Where a landscape screen left it: only 40 px showing once the screen is narrower
+    el().style.left = (innerWidth - 40) + 'px'; el().style.top = (innerHeight + 100) + 'px';
+    window.dispatchEvent(new Event('resize')); await sleep(250);
+    assert(onScreen(), 'a resize or rotation brings it back: ' + where());
+    el().style.left = (innerWidth - 40) + 'px';
+    T.openTool('metronome'); await sleep(100);
+    assert(onScreen(), 'opening it again brings it into view: ' + where());
+    assert(el().querySelector('[aria-label=Close]').getBoundingClientRect().right <= innerWidth, 'its close button can be reached');
+  } finally { T.closePanel('metronome'); }
+});
+
 test('Autoturn: typing bars saves the beats for each page', async () => {
   await Vw.openScore(S1.id); await sleep(300);
   const sc = state.scores.get(S1.id), before = JSON.stringify(sc.beatsPerPage || {}), was = sc.autoturn;
