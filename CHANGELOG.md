@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- A tool panel that was closed after being dragged down to the bottom edge shows whole when opened again from the menu, not only its title bar. 1.17.2 covered this only for a panel that was still open.
+
 ## [1.17.2] - 2026-12-29
 
 ### Fixed
