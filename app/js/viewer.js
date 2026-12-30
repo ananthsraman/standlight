@@ -308,14 +308,17 @@ export async function redrawAnnotations() {
 function prefetch() {
   const step = V.mode === 'two' ? 2 : 1;
   const sp = V.specs?.[0]; if (!sp) return;
+  const jobs = [];
   for (const k of [step, step + 1, -1]) {
     const i = V.page + k;
     if (i < V.range[0] || i > V.range[1]) continue;
-    sizeOf(i).then(s => {
+    jobs.push(sizeOf(i).then(s => {
       const scale = V.mode === 'two' ? sp.scale : (sp.w / s.w);
-      renderEntry(V.score, V.score.pages[i], scale).catch(() => { });
-    });
+      return renderEntry(V.score, V.score.pages[i], scale).catch(() => { });
+    }));
   }
+  // kept so the metronome can let this finish before beat 1
+  V.prefetching = Promise.all(jobs);
 }
 
 // Continuous vertical scroll mode — the fastest way to fly through a long score
@@ -1258,7 +1261,7 @@ window.addEventListener('fs:beat', e => {
   if (V.beatCount >= need) { V.beatCount = 0; next(); }
 });
 window.addEventListener('fs:metronome-stop', () => { V.beatCount = 0; });
-window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) e.ready = show(); });
+window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) e.ready = show().then(() => V.prefetching); });
 window.addEventListener('fs:turn', e => { if (V.open) (e.detail > 0 ? next() : prev()); });
 
 function startAutoscroll() {

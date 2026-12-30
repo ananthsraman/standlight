@@ -200,8 +200,9 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(r));
 // Before beat 1: the strip is up, the reader has fitted its pages inside it, frames come steadily again and the audio clock
 // is moving (it can still be waking up on the first tap). Otherwise that work lands on beat 1 and its light comes late.
 async function readyForBeat1(c, redraw) {
-  const end = performance.now() + 700;
-  if (redraw) await Promise.race([redraw.catch(() => { }), new Promise(r => setTimeout(r, 600))]);
+  // the reader's redraw includes the neighbouring pages it renders ahead for page turns; capped so a slow device still starts
+  const end = performance.now() + 1100;
+  if (redraw) await Promise.race([redraw.catch(() => { }), new Promise(r => setTimeout(r, 1000))]);
   let a = c.currentTime, prev = await nextFrame(), steady = 0, moving = false;
   while (performance.now() < end) {
     const ts = await nextFrame();
