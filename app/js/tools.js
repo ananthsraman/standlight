@@ -68,11 +68,11 @@ export function openTool(name, opts = {}) {
 // =====================================================================
 const M = {
   bpm: 100, beats: 4, unit: 4, accents: [2, 1, 1, 1], sub: 1, swing: 0, subVol: 0.5, sound: 'wood', vol: 0.9, pan: 0,
-  mode: 'both', running: false, countIn: 0, trainer: null, gap: null, poly: 0, randomMute: 0,
+  mode: 'both', lightShift: 0, running: false, countIn: 0, trainer: null, gap: null, poly: 0, randomMute: 0,
   nextTime: 0, beat: 0, subIdx: 0, bar: 0, timer: null, taps: [],
 };
 Object.assign(M, readJSON('fs.metro', {}), { running: false });
-const saveM = () => localStorage.setItem('fs.metro', JSON.stringify({ bpm: M.bpm, beats: M.beats, unit: M.unit, accents: M.accents, sub: M.sub, swing: M.swing, subVol: M.subVol, sound: M.sound, vol: M.vol, pan: M.pan, mode: M.mode, poly: M.poly }));
+const saveM = () => localStorage.setItem('fs.metro', JSON.stringify({ bpm: M.bpm, beats: M.beats, unit: M.unit, accents: M.accents, sub: M.sub, swing: M.swing, subVol: M.subVol, sound: M.sound, vol: M.vol, pan: M.pan, mode: M.mode, poly: M.poly, lightShift: M.lightShift }));
 
 const SOUNDS = {
   wood: { label: 'Woodblock', play: (t, lvl, out) => blip(t, lvl === 2 ? 1650 : 1100, 0.045, 'sine', out, lvl, 0.004, true) },
@@ -181,10 +181,11 @@ function lightFrame(ts) {
   const show = M.running && M.mode !== 'audio' && state.settings.visualMetronome !== false;
   setStrip(show);
   // This frame reaches the screen about one frame after ts: light it if it is the frame nearest the beat
-  const shownAt = ts + frameMs, t = show ? heardTime(shownAt + frameMs / 2) : 0;
+  // A browser can't always know the speaker's or headphones' own delay, so the user's saved shift moves the light later (+) or earlier (−)
+  const shift = (M.lightShift || 0) / 1000, shownAt = ts + frameMs, t = show ? heardTime(shownAt + frameMs / 2) - shift : 0;
   const lvl = show ? beatLevelAt(t) : -1;
   if (lvl === shownLvl) return;
-  if (lvl > 0 && window.fsBeatLog) { const b = BEATS.findLast(b => b.t <= t); window.fsBeatLog.push({ ms: (heardTime(shownAt) - b.t) * 1000, beat: b.beat, frame: ts }); }
+  if (lvl > 0 && window.fsBeatLog) { const b = BEATS.findLast(b => b.t <= t); const late = (heardTime(shownAt) - b.t) * 1000; window.fsBeatLog.push({ ms: late - shift * 1000, late, beat: b.beat, frame: ts }); }
   shownLvl = lvl;
   el.classList.toggle('show', lvl >= 0); el.classList.toggle('on', lvl > 0); el.classList.toggle('accent', lvl === 2);
 }
@@ -206,6 +207,7 @@ export function stopMetronome() {
   updateMetroUI();
 }
 export const isMetronomeRunning = () => M.running;
+export const lightShift = () => M.lightShift || 0;
 export const metronomeBpm = () => M.bpm;
 export function metronomeCommand(cmd, bpm) {
   if (bpm) { M.bpm = clamp(+bpm, 20, 400); }
@@ -256,6 +258,7 @@ function updateMetroUI() {
       h('label', { class: 'row gap small' }, 'Sound', sel('sound', Object.entries(SOUNDS).map(([k, v]) => [k, v.label]))),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Beat' }, [['audio', 'Hear'], ['visual', 'See'], ['both', 'Both']].map(([k, l]) => h('button', { class: M.mode === k ? 'on' : '', 'aria-pressed': String(M.mode === k), onclick: () => set('mode', k) }, l)))),
     h('div', { class: 'center tiny muted', style: { marginTop: '4px' } }, M.mode === 'audio' ? 'Hear: clicks only.' : 'In a score, a black strip around the page lights on each beat, amber on beat 1.'),
+    M.mode === 'audio' ? null : lineUpRow(set),
     h('details', { style: { marginTop: '10px' } }, h('summary', { class: 'small' }, 'Trainer, count-in, swing, polyrhythm…'),
       h('div', { class: 'col gap', style: { marginTop: '8px' } },
         M.sub === 2 ? h('label', { class: 'field' }, `Swing ${Math.round(M.swing * 100)}%`, h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: M.swing, onchange: e => set('swing', +e.target.value) })) : null,
@@ -271,6 +274,18 @@ function updateMetroUI() {
         h('label', { class: 'row gap small' }, 'Polyrhythm: also', h('input', { type: 'number', min: 0, max: 15, value: M.poly, style: { width: '56px' }, onchange: e => set('poly', +e.target.value) }), 'even pulses per bar (0 = off)'))),
     metroScore ? h('div', { class: 'row gap', style: { marginTop: '10px' } }, h('span', { class: 'small muted grow ellipsis' }, '♪ ' + metroScore.title),
       btn('Save tempo to score', async () => { metroScore.bpm = M.bpm; metroScore.timeSig = `${M.beats}/${M.unit}`; await saveScore(metroScore); toast('Saved — this tempo loads whenever you open it'); }, { class: 'sm' })) : null);
+}
+// Line up the light: the strip moves earlier or later against the click, in 10 or 50 ms steps, kept on this device only
+function lineUpRow(set) {
+  const v = M.lightShift || 0, nudge = d => set('lightShift', clamp(v + d, -400, 400));
+  const word = v === 0 ? '0 ms' : `${Math.abs(v)} ms ${v > 0 ? 'later' : 'earlier'}`;
+  return h('div', { id: 'm-lineup', class: 'col', style: { alignItems: 'center', marginTop: '8px', gap: '4px' } },
+    h('div', { class: 'small', 'aria-live': 'polite' }, 'Line up the light: ', h('b', {}, word)),
+    h('div', { class: 'row gap', style: { justifyContent: 'center' } },
+      btn('−50', () => nudge(-50), { class: 'sm', label: 'Light 50 ms earlier' }), btn('−10', () => nudge(-10), { class: 'sm', label: 'Light 10 ms earlier' }),
+      btn('+10', () => nudge(10), { class: 'sm', label: 'Light 10 ms later' }), btn('+50', () => nudge(50), { class: 'sm', label: 'Light 50 ms later' }),
+      v ? btn('Reset', () => set('lightShift', 0), { class: 'sm', label: 'No shift' }) : null),
+    h('div', { class: 'tiny muted center' }, 'Moves the light against the click while both run. Kept on this device; a new speaker or headphones may need a new setting.'));
 }
 const loadScoreTempo = s => { metroScore = s; if (s?.bpm && !M.running) { M.bpm = s.bpm; const ts = (s.timeSig || '').split('/'); if (+ts[0]) { M.beats = +ts[0]; M.unit = +ts[1] || 4; fixAccents(); } updateMetroUI(); } };
 window.addEventListener('fs:scoreopen', e => { loadScoreTempo(e.detail.score); applyBookmarkTempo(window.fsCurrentPage || 0); }); // page events fire before scoreopen, so re-check the movement tempo here
