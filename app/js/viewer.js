@@ -120,8 +120,9 @@ function buildDOM() {
   history.pushState({ viewer: true }, '');
   faceTurns(true);
   // The pen tools load in the background once the reader is open, so the first Pencil stroke opens them without a fetch
-  if (state.settings.pencilAnnotates !== false) setTimeout(() => { if (V.open) import('./annotate.js').catch(() => { }); }, 1500);
+  if (state.settings.pencilAnnotates !== false) setTimeout(() => { if (V.open) loadPens(); }, 1500);
 }
+const loadPens = () => V.pens ||= import('./annotate.js').catch(() => { });
 const onResize = debounce(() => { if (V.open) show(); }, 120);
 window.addEventListener('popstate', () => { if (V.open && !$('.sheet-wrap')) closeViewer(); });
 
@@ -1261,7 +1262,10 @@ window.addEventListener('fs:beat', e => {
   if (V.beatCount >= need) { V.beatCount = 0; next(); }
 });
 window.addEventListener('fs:metronome-stop', () => { V.beatCount = 0; });
-window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) e.ready = show().then(() => V.prefetching); });
+window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (!V.open) return;
+  // loading the pen tools can hold up a frame on a slow device, so a starting metronome lets that happen before beat 1 too
+  e.ready = Promise.all([show().then(() => V.prefetching), state.settings.pencilAnnotates !== false ? loadPens() : null]);
+});
 window.addEventListener('fs:turn', e => { if (V.open) (e.detail > 0 ? next() : prev()); });
 
 function startAutoscroll() {
