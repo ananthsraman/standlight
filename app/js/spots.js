@@ -176,7 +176,7 @@ export async function openSpot(sc, sp) {
       takesRow(),
       h('div', { class: 'small muted', style: { textAlign: 'center', marginTop: '6px' } }, n >= STREAK_TO_BUMP && sp.bpm < sp.goal ? `${n} clean in a row · next step: ${Math.min(sp.goal, sp.bpm + sp.step)} BPM` : `Today: ${today.filter(r => r.ok).length} clean of ${today.length}`),
       h('div', { class: 'row gap wrap', style: { marginTop: '10px' } },
-        btn('Metronome', () => { T.metronomeCommand('start', sp.bpm); }, { icon: 'metronome', class: 'sm' }),
+        btn(T.isMetronomeRunning() ? 'Stop metronome' : 'Metronome', () => { T.metronomeCommand(T.isMetronomeRunning() ? 'stop' : 'start', sp.bpm); draw(); }, { icon: 'metronome', class: 'sm' + (T.isMetronomeRunning() ? ' on' : '') }),
         btn('Go to spot', () => goToSpot(sc, sp, false), { icon: 'eye', class: 'sm' }),
         btn('Random spot', () => randomSpot(), { icon: 'zap', class: 'sm' }),
         btn('More', async e => (await import('./util.js')).menu(e.currentTarget, [
@@ -190,6 +190,9 @@ export async function openSpot(sc, sp) {
         ]), { icon: 'more', class: 'sm ghost' })));
   };
   const sync = () => T.metronomeCommand('set', sp.bpm);
+  // the Metronome button follows the click, however it was started or stopped
+  const onMetro = () => { if (!body.isConnected) { window.removeEventListener('fs:metronome-start', onMetro); window.removeEventListener('fs:metronome-stop', onMetro); } else draw(); };
+  window.addEventListener('fs:metronome-start', onMetro); window.addEventListener('fs:metronome-stop', onMetro);
   const redraw = () => { draw(); import('./viewer.js').then(v => v.V.open && v.refreshViewer()); };
   const rep = async ok => {
     sp.reps = [...(sp.reps || []), { at: Date.now(), ok, bpm: sp.bpm }].slice(-300);

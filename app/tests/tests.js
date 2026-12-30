@@ -1054,6 +1054,28 @@ test('Practice Spot takes: record, play latest, compare with an earlier take; st
   (await import('../js/tools.js')).closePanel('spot');
   sc.spots = sc.spots.filter(x => x.id !== sp.id); await D.saveScore(sc);
 });
+test("Practice Spot metronome: opening the Metronome panel while it runs keeps the spot's tempo; the spot's button shows it running and stops it", async () => {
+  const Sp = await import('../js/spots.js'), T = await import('../js/tools.js'); const sc = state.scores.get(S1.id), was = sc.bpm;
+  const sp = { id: D.uid('sp_'), uid: sc.pages[0].uid, x: 0.1, y: 0.1, w: 0.5, h: 0.1, title: 'Tempo spot', bpm: 43, start: 43, goal: 72, step: 5, createdAt: Date.now(), reps: [] };
+  sc.spots = [...(sc.spots || []), sp]; sc.bpm = 72; await D.saveScore(sc);
+  const spotBtn = () => [...document.querySelectorAll('.fpanel button')].find(b => /^(Metronome|Stop)/.test(b.textContent.trim()) && b.closest('.fpanel').querySelector('.spot-tempo'));
+  try {
+    await Sp.openSpot(sc, sp); await sleep(100);
+    spotBtn().click(); await until(() => T.isMetronomeRunning(), 2000);
+    eq(T.metronomeBpm(), 43, 'the spot starts the click at its own tempo');
+    await sleep(50); assert(/Stop/.test(spotBtn().textContent) || spotBtn().getAttribute('aria-pressed') === 'true', 'the spot\'s button shows the click is running: ' + spotBtn().textContent);
+    T.openTool('metronome', { score: sc }); await sleep(100);
+    eq(T.metronomeBpm(), 43, 'opening the Metronome from the score keeps the running tempo');
+    eq(document.querySelector('#metro-ui .big-num')?.textContent, '43', 'and the panel shows it');
+    T.closePanel('metronome'); T.openTool('metronome'); await sleep(100);
+    eq(T.metronomeBpm(), 43, 'opening it from the Practice tools keeps it too');
+    spotBtn().click(); await until(() => !T.isMetronomeRunning(), 2000);
+    assert(!T.isMetronomeRunning(), 'a second tap on the spot\'s button stops the click');
+  } finally {
+    T.metronomeCommand('stop'); T.closePanel('metronome'); T.closePanel('spot'); T.metronomeCommand('set', 100);
+    sc.spots = sc.spots.filter(x => x.id !== sp.id); sc.bpm = was; await D.saveScore(sc);
+  }
+});
 test('Notes: dated notes on a score and a setlist, saved at once, plain text, backed up', async () => {
   const N = await import('../js/notes.js'); const L = await import('../js/library.js');
   const o = {}; eq(N.addNote(o, '   '), null, 'empty notes ignored'); N.addNote(o, 'x'.repeat(5000)); eq(o.noteLog[0].text.length, N.MAX_NOTE, 'long notes capped');

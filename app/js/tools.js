@@ -217,7 +217,7 @@ async function readyForBeat1(c, redraw) {
 export function startMetronome() {
   const c = audio();
   if (M.running) return;
-  M.running = true; M.beat = 0; M.subIdx = 0; M.bar = 0; M.nextTime = 1e12;
+  M.running = true; M.beat = 0; M.subIdx = 0; M.bar = 0; M.nextTime = 1e12; window.dispatchEvent(new CustomEvent('fs:metronome-start'));
   BEATS.length = 0; shownLvl = -1; lastFrame = 0;
   const token = ++startToken;
   const el = document.querySelector('#viewer .metro-border'), show = !!el && M.mode !== 'audio' && state.settings.visualMetronome !== false;
@@ -260,7 +260,9 @@ function tempoName(b) { return b < 40 ? 'Grave' : b < 60 ? 'Largo' : b < 66 ? 'L
 
 let metroScore = null;
 function openMetronome(opts = {}) {
-  if (opts.score) { metroScore = opts.score; if (opts.score.bpm) M.bpm = opts.score.bpm; const ts = (opts.score.timeSig || '').split('/'); if (+ts[0]) { M.beats = +ts[0]; M.unit = +ts[1] || 4; fixAccents(); } }
+  // a running click keeps its tempo and metre (a practice spot's, say): opening the panel only shows it
+  if (opts.score) metroScore = opts.score;
+  if (opts.score && !M.running) { if (opts.score.bpm) M.bpm = opts.score.bpm; const ts = (opts.score.timeSig || '').split('/'); if (+ts[0]) { M.beats = +ts[0]; M.unit = +ts[1] || 4; fixAccents(); } }
   if (opts.score && !M.running && window.fsCurrentScore?.id === opts.score.id) { lastBmTempo = null; applyBookmarkTempo(window.fsCurrentPage || 0); } // the current movement's own tempo wins
   const p = panel('metronome', 'Metronome', h('div', { id: 'metro-ui' }), { width: 380 });
   updateMetroUI();
