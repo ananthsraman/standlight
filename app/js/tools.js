@@ -26,7 +26,7 @@ function focusPanel(el) { if (narrowScreen()) panels.forEach(o => { if (o.el !==
 function panel(id, title, body, { width = 360, onClose } = {}) {
   // a panel taken off the page some other way is forgotten (and stopped), so it is built again instead of 'brought forward' unseen
   if (panels.has(id) && !panels.get(id).el.isConnected) panels.get(id).close();
-  if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; return p; }
+  if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; p.fit(); return p; }
   const saved = readJSON('fs.panel.' + id, null);
   const el = h('div', { class: 'fpanel', style: { width: width + 'px', left: (saved?.x ?? Math.max(10, innerWidth - width - 20)) + 'px', top: (saved?.y ?? 80 + panels.size * 30) + 'px', zIndex: ++zTop } });
   const head = h('div', { class: 'fp-head' }, h('h3', {}, title),
@@ -43,12 +43,15 @@ function panel(id, title, body, { width = 360, onClose } = {}) {
   head.addEventListener('pointermove', e => { if (!drag) return; el.style.left = (e.clientX - drag.x) + 'px'; el.style.top = (e.clientY - drag.y) + 'px'; });
   head.addEventListener('pointerup', () => { if (!drag) return; drag = null; fit(); localStorage.setItem('fs.panel.' + id, JSON.stringify({ x: el.offsetLeft, y: el.offsetTop })); });
   const close = () => { el.remove(); panels.delete(id); onClose && onClose(); };
-  const p = { el, close, body: bodyWrap };
+  const p = { el, close, body: bodyWrap, fit };
   focusPanel(el);
   panels.set(id, p);
   return p;
 }
 let zTop = 150;
+// A rotation or a narrower window can leave a panel mostly off screen: pull every open one back in
+let refitTimer = 0;
+window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(() => panels.forEach(p => p.el.isConnected && p.fit()), 100); });
 export const floatingPanel = panel;
 export function closePanel(id) { panels.get(id)?.close(); }
 /** Close the frontmost open (not minimized) floating panel. Returns true if one was closed. */
