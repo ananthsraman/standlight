@@ -221,7 +221,8 @@ export function startMetronome() {
   updateMetroUI();
   readyForBeat1(c, redraw).then(() => {
     if (!M.running || token !== startToken) return;
-    M.nextTime = c.currentTime + 0.06;
+    // Lead time for beat 1: a few frames to draw its light, plus any saved shift that lights it early
+    M.nextTime = c.currentTime + 0.1 + Math.max(0, -(M.lightShift || 0)) / 1000;
     M.timer = setInterval(schedule, 25); schedule();
     if (!lightRaf) lightRaf = requestAnimationFrame(lightFrame);
   });
