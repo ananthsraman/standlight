@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.17.4] - 2026-12-30
+
 ### Fixed
 - Opening the Metronome panel while a practice spot's click is running keeps the spot's tempo. It used to switch the click to the score's tempo.
 - A practice spot's Metronome button reads Stop metronome while the click runs, and a second tap stops it.
