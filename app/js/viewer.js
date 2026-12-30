@@ -52,7 +52,8 @@ export async function openScore(id, ctx = {}) {
   await show(true);
   updateChrome();
   // The controls tuck away shortly after opening, unless a tap has already shown or hidden them
-  clearTimeout(V._autoHideT); V._autoHideT = setTimeout(() => { if (V.open && !V.annotating && !V.chromePinned) { setChrome(false); tapHintOnce(); } }, 1600);
+  V.autoHide = () => { V._autoHideT = 0; if (V.open && !V.annotating && !V.chromePinned) { setChrome(false); tapHintOnce(); } };
+  clearTimeout(V._autoHideT); V._autoHideT = setTimeout(V.autoHide, 1600);
   // Per-score metronome tempo
   window.fsCurrentScore = score;
   window.dispatchEvent(new CustomEvent('fs:scoreopen', { detail: { score } }));
@@ -650,7 +651,7 @@ function setupGestures() {
       if (zone === 'center' && now - lastCenter < 300) { lastCenter = 0; clearTimeout(V._tapT); displayOptions(); return; }
       lastTap = now;
       if (zone === 'center') {
-        lastCenter = now; clearTimeout(V._autoHideT);
+        lastCenter = now; clearTimeout(V._autoHideT); V._autoHideT = 0;
         // Hidden controls come back at once; hiding them waits to see whether a second tap follows
         if (!V.chrome) { clearTimeout(V._tapT); setChrome(true); } else V._tapT = setTimeout(() => toggleChrome(), 260);
       } else { lastCenter = 0; tapAction(e.clientX, e.clientY); }
@@ -1263,6 +1264,8 @@ window.addEventListener('fs:beat', e => {
 });
 window.addEventListener('fs:metronome-stop', () => { V.beatCount = 0; });
 window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (!V.open) return;
+  // a metronome starting soon after the score opened tucks the controls away now, as part of this redraw, rather than during its first beats
+  if (pad && V._autoHideT) { clearTimeout(V._autoHideT); V.autoHide(); }
   // loading the pen tools can hold up a frame on a slow device, so a starting metronome lets that happen before beat 1 too
   e.ready = Promise.all([show().then(() => V.prefetching), state.settings.pencilAnnotates !== false ? loadPens() : null]);
 });

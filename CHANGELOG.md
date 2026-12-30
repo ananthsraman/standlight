@@ -5,7 +5,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
-- The metronome's beat strip lights on the first beat too. Before, when you pressed Start with a score open, the reader was still fitting its pages inside the strip as beat 1 arrived, so the first light could come late or not at all. Beat 1 now waits until the pages are fitted, the pages either side are drawn for page turns, the pen tools have loaded, and the audio clock is running. On a large score that takes up to a second.
+- The metronome's beat strip lights on the first beat too. Before, when you pressed Start with a score open, the reader was still fitting its pages inside the strip as beat 1 arrived, so the first light could come late or not at all. Beat 1 now waits until the pages are fitted, the pages either side are drawn for page turns, the pen tools have loaded, the controls have tucked away if they were about to, and the audio clock is running. On a large score that takes up to a second.
 - Opening a tool panel again from the menu shows the whole panel, even if it was dragged down so only its title bar showed.
 
 ## [1.17.1] - 2026-12-29
