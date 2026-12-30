@@ -766,6 +766,8 @@ test('A tool panel left off screen by a rotation comes back, and opening it agai
     T.openTool('metronome'); await sleep(100);
     assert(onScreen(), 'opening it again brings it into view: ' + where());
     assert(el().querySelector('[aria-label=Close]').getBoundingClientRect().right <= innerWidth, 'its close button can be reached');
+    el().style.top = (innerHeight - 50) + 'px'; T.openTool('metronome'); await sleep(100);
+    assert(el().getBoundingClientRect().bottom <= innerHeight + 0.5, 'a panel left at the bottom shows whole when opened again: ' + where());
   } finally { T.closePanel('metronome'); }
 });
 
@@ -1259,6 +1261,40 @@ test('Demo library builds from the public-domain kit (7 pieces incl. two histori
   const pg = await doc.getPage(1), ops = await pg.getOperatorList();
   assert(ops.fnArray.includes(pdfjsLib.OPS.paintImageXObject), 'page 1 is a scanned image');
   const sl = [...state.setlists.values()].find(s => s.title === 'Demo Recital'); assert(sl); eq(sl.items.length, 6);
+});
+
+test('Visual beat: the first beat of every start lights on time too, with a large score open', async () => {
+  // Starting the strip makes the reader fit its pages inside it, which on a 34-page orchestral score is real work just before beat 1
+  const T = await import('../js/tools.js'), Dm = await import('../js/demo.js'); await Dm.makeDemo();
+  const full = [...state.scores.values()].find(s => s.title === 'Brandenburg Concerto No. 2 — Full Score' && !s.deletedAt);
+  await Vw.openScore(full.id); await sleep(600);
+  T.openTool('metronome'); await sleep(150);
+  const ui = () => document.querySelector('#metro-ui'), modeBtn = l => [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.textContent === l);
+  const was = [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.classList.contains('on'))?.textContent || 'Both';
+  const strip = document.querySelector('#viewer .metro-border'), firsts = [], all = [], runs = [];
+  try {
+    modeBtn('Both').click(); await sleep(50); eq(T.lightShift(), 0, 'no saved shift');
+    for (let run = 0; run < 5; run++) {
+      window.fsBeatLog = []; T.metronomeCommand('start', 120);
+      await until(() => window.fsBeatLog.length >= 3, 4000);
+      T.metronomeCommand('stop'); await until(() => !strip.classList.contains('show')); await sleep(400);
+      const log = window.fsBeatLog;
+      assert(log.length >= 3, `start ${run + 1} lit ${log.length} beats`);
+      eq(log[0].beat, 0, `start ${run + 1}: beat 1 lights, not skipped`);
+      firsts.push(log[0].ms); all.push(...log.map(e => e.ms)); runs.push(log.slice(0, 6));
+    }
+    // How finely this browser's audio clock moves, and the frame gap before each light, say where any error comes from
+    const steps = []; let last = T.audio().currentTime; for (let i = 0; i < 40; i++) { await new Promise(r => requestAnimationFrame(r)); const n = T.audio().currentTime; if (n !== last) steps.push(Math.round((n - last) * 1000)); last = n; }
+    const show = l => l.map(e => `${e.ms.toFixed(1)}/${Math.round(e.gap)}`).join(' ');
+    const why = `\n  starts (light ms / frame gap ms): ${runs.map(show).join(' | ')}\n  audio clock steps (ms): ${steps.join(',')}`;
+    // 15 ms at 60 frames a second or faster. A slower screen can't place a light closer than half a frame, so there the bound is half a frame + 2 ms
+    const gaps = runs.flat().map(e => e.gap).filter(g => g > 0).sort((x, y) => x - y), frame = gaps[gaps.length >> 1] || 16.7;
+    const limit = frame <= 20 ? 15 : frame / 2 + 2;
+    assert(firsts.every(ms => Math.abs(ms) < limit) && all.every(ms => Math.abs(ms) < limit), `every light, the first of each start included, lands within ${limit.toFixed(1)} ms of its beat (frames every ${frame.toFixed(1)} ms)` + why);
+  } finally {
+    T.metronomeCommand('stop'); delete window.fsBeatLog; modeBtn(was).click(); T.metronomeCommand('set', 100);
+    T.closePanel('metronome'); Vw.closeViewer();
+  }
 });
 test('Lesson demo tour runs all steps without errors', async () => {
   const e0 = errors.length; const T = await import('../js/tour.js'); await T.startTour(); await sleep(500);
