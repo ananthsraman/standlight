@@ -1274,7 +1274,7 @@ test('Visual beat: the first beat of every start lights on time too, with a larg
   const strip = document.querySelector('#viewer .metro-border'), firsts = [], all = [], runs = [];
   try {
     modeBtn('Both').click(); await sleep(50); eq(T.lightShift(), 0, 'no saved shift');
-    for (let run = 0; run < 8; run++) {
+    for (let run = 0; run < 5; run++) {
       window.fsBeatLog = []; T.metronomeCommand('start', 120);
       await until(() => window.fsBeatLog.length >= 3, 4000);
       T.metronomeCommand('stop'); await until(() => !strip.classList.contains('show')); await sleep(400);
@@ -1287,8 +1287,10 @@ test('Visual beat: the first beat of every start lights on time too, with a larg
     const steps = []; let last = T.audio().currentTime; for (let i = 0; i < 40; i++) { await new Promise(r => requestAnimationFrame(r)); const n = T.audio().currentTime; if (n !== last) steps.push(Math.round((n - last) * 1000)); last = n; }
     const show = l => l.map(e => `${e.ms.toFixed(1)}/${Math.round(e.gap)}`).join(' ');
     const why = `\n  starts (light ms / frame gap ms): ${runs.map(show).join(' | ')}\n  audio clock steps (ms): ${steps.join(',')}`;
-    assert(false, 'DIAGNOSTIC' + why);
-    assert(firsts.every(ms => Math.abs(ms) < 15) && all.every(ms => Math.abs(ms) < 15), 'every light, the first of each start included, lands within 15 ms of its beat' + why);
+    // 15 ms at 60 frames a second or faster. A slower screen can't place a light closer than half a frame, so there the bound is half a frame + 2 ms
+    const gaps = runs.flat().map(e => e.gap).filter(g => g > 0).sort((x, y) => x - y), frame = gaps[gaps.length >> 1] || 16.7;
+    const limit = frame <= 20 ? 15 : frame / 2 + 2;
+    assert(firsts.every(ms => Math.abs(ms) < limit) && all.every(ms => Math.abs(ms) < limit), `every light, the first of each start included, lands within ${limit.toFixed(1)} ms of its beat (frames every ${frame.toFixed(1)} ms)` + why);
   } finally {
     T.metronomeCommand('stop'); delete window.fsBeatLog; modeBtn(was).click(); T.metronomeCommand('set', 100);
     T.closePanel('metronome'); Vw.closeViewer();

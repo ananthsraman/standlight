@@ -203,10 +203,11 @@ async function readyForBeat1(c, redraw) {
   // the reader's redraw includes the neighbouring pages it renders ahead for page turns; capped so a slow device still starts
   const end = performance.now() + 1100;
   if (redraw) await Promise.race([redraw.catch(() => { }), new Promise(r => setTimeout(r, 1000))]);
-  let a = c.currentTime, prev = await nextFrame(), steady = 0, moving = false;
+  // steady: three frames in a row at about the shortest gap seen, whatever this screen's frame rate
+  let a = c.currentTime, prev = await nextFrame(), steady = 0, moving = false, best = 1e9;
   while (performance.now() < end) {
-    const ts = await nextFrame();
-    steady = ts - prev < 25 ? steady + 1 : 0; prev = ts;
+    const ts = await nextFrame(), gap = ts - prev; prev = ts;
+    best = Math.min(best, gap); steady = gap < best * 1.5 + 2 ? steady + 1 : 0;
     if (c.currentTime > a) moving = true;
     if (steady >= 3 && moving) return;
   }
