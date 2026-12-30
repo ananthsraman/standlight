@@ -39,6 +39,8 @@ function panel(id, title, body, { width = 360, onClose } = {}) {
   // whole: opened again from the menu, so show all of it, not only its title bar
   const fit = whole => { const r = el.getBoundingClientRect(); el.style.left = clamp(r.left, 4, innerWidth - Math.min(r.width, innerWidth) - 4) + 'px'; el.style.top = clamp(r.top, 4, whole === true ? Math.max(4, innerHeight - r.height - 4) : innerHeight - 60) + 'px'; };
   fit();
+  // a panel opened from the menu shows whole, wherever it was left: its contents go in after this, so fit again once they have
+  requestAnimationFrame(() => el.isConnected && fit(true));
   let drag = null;
   head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop }; head.setPointerCapture(e.pointerId); el.style.zIndex = ++zTop; });
   head.addEventListener('pointermove', e => { if (!drag) return; el.style.left = (e.clientX - drag.x) + 'px'; el.style.top = (e.clientY - drag.y) + 'px'; });

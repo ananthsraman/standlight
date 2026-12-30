@@ -768,6 +768,12 @@ test('A tool panel left off screen by a rotation comes back, and opening it agai
     assert(el().querySelector('[aria-label=Close]').getBoundingClientRect().right <= innerWidth, 'its close button can be reached');
     el().style.top = (innerHeight - 50) + 'px'; T.openTool('metronome'); await sleep(100);
     assert(el().getBoundingClientRect().bottom <= innerHeight + 0.5, 'a panel left at the bottom shows whole when opened again: ' + where());
+    // dragged to the bottom, closed, then opened from the menu: it comes back whole too
+    const keep = localStorage.getItem('fs.panel.metronome');
+    try {
+      localStorage.setItem('fs.panel.metronome', JSON.stringify({ x: 20, y: innerHeight - 50 })); T.closePanel('metronome'); T.openTool('metronome'); await sleep(150);
+      assert(el().getBoundingClientRect().bottom <= innerHeight + 0.5, 'a panel closed at the bottom shows whole when opened again: ' + where());
+    } finally { keep === null ? localStorage.removeItem('fs.panel.metronome') : localStorage.setItem('fs.panel.metronome', keep); }
   } finally { T.closePanel('metronome'); }
 });
 
