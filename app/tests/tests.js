@@ -711,6 +711,45 @@ test('Visual beat: a steady black strip lights exactly on the beat, from the aud
   }
 });
 
+test('Line up the light: a saved shift moves the strip later or earlier against the click, on this device only', async () => {
+  const T = await import('../js/tools.js'); await Vw.openScore(S1.id); await sleep(400);
+  T.openTool('metronome'); await sleep(150);
+  const ui = () => document.querySelector('#metro-ui'), modeBtn = l => [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.textContent === l);
+  const nudge = l => ui().querySelector(`[aria-label="${l}"]`), row = () => ui().querySelector('#m-lineup');
+  const was = [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.classList.contains('on'))?.textContent || 'Both';
+  const keptShift = () => (JSON.parse(localStorage.getItem('fs.metro') || '{}').lightShift || 0);
+  try {
+    modeBtn('Hear').click(); await sleep(50);
+    assert(!row(), 'Hear has no light, so nothing to line up');
+    modeBtn('Both').click(); await sleep(50);
+    assert(row(), 'the adjustment sits with the light setting');
+    if (T.lightShift() !== 0) { row().querySelector('[aria-label="No shift"]').click(); await sleep(30); }
+    eq(T.lightShift(), 0, 'starts with no shift'); assert(/\b0 ms\b/.test(row().textContent), 'shows 0 ms: ' + row().textContent);
+    assert(!row().querySelector('[aria-label="No shift"]'), 'nothing to reset at 0');
+    nudge('Light 50 ms later').click(); await sleep(30); nudge('Light 10 ms later').click(); await sleep(30); nudge('Light 10 ms later').click(); await sleep(30);
+    eq(T.lightShift(), 70, '+50 +10 +10'); assert(/70 ms later/.test(row().textContent), 'says which way: ' + row().textContent);
+    eq(keptShift(), 70, 'kept on this device with the metronome settings');
+    assert(!JSON.stringify(D.state.settings).includes('lightShift'), 'not in synced or backed-up settings');
+    // The strip with a 70 ms shift lights about 70 ms after each beat reaches the speakers (within a frame)
+    window.fsBeatLog = []; T.metronomeCommand('start', 240); await sleep(2200); T.metronomeCommand('stop');
+    const log = window.fsBeatLog; assert(log.length >= 4, 'beats lit: ' + log.length);
+    assert(log.every(e => Math.abs(e.late - 70) < 20), 'each light lands about 70 ms after its beat (ms): ' + log.map(e => e.late.toFixed(1)));
+    assert(log.every(e => Math.abs(e.ms) < 20), 'and on its shifted moment (ms): ' + log.map(e => e.ms.toFixed(1)));
+    nudge('Light 50 ms earlier').click(); await sleep(30); nudge('Light 50 ms earlier').click(); await sleep(30); nudge('Light 10 ms earlier').click(); await sleep(30);
+    eq(T.lightShift(), -40, 'earlier goes below 0'); assert(/40 ms earlier/.test(row().textContent), row().textContent);
+    window.fsBeatLog = []; T.metronomeCommand('start', 240); await sleep(2200); T.metronomeCommand('stop');
+    assert(window.fsBeatLog.length >= 4 && window.fsBeatLog.every(e => Math.abs(e.late + 40) < 20), 'an earlier shift lights before the beat (ms): ' + window.fsBeatLog.map(e => e.late.toFixed(1)));
+    for (let i = 0; i < 12; i++) { nudge('Light 50 ms earlier').click(); await sleep(10); }
+    eq(T.lightShift(), -400, 'stops at 400 ms either way');
+    row().querySelector('[aria-label="No shift"]').click(); await sleep(30);
+    eq(T.lightShift(), 0, 'reset'); eq(keptShift(), 0, 'reset is kept');
+  } finally {
+    T.metronomeCommand('stop'); delete window.fsBeatLog;
+    const r = row()?.querySelector('[aria-label="No shift"]'); if (r) r.click();
+    modeBtn(was).click(); T.metronomeCommand('set', 100); T.closePanel('metronome'); Vw.closeViewer();
+  }
+});
+
 test('Autoturn: typing bars saves the beats for each page', async () => {
   await Vw.openScore(S1.id); await sleep(300);
   const sc = state.scores.get(S1.id), before = JSON.stringify(sc.beatsPerPage || {}), was = sc.autoturn;

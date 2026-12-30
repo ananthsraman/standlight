@@ -4,6 +4,9 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- Line up the light, under Hear / See / Both in the metronome: moves the beat strip earlier or later against the click, in 10 or 50 ms steps, up to 400 ms either way. A browser can't always tell how long a speaker or Bluetooth headphones take to play a sound, so the strip can land a little before or after the click on some devices. The shift is kept on this device only, starts at 0, and Reset returns it to 0.
+
 ## [1.16.4] - 2026-12-28
 
 ### Fixed
