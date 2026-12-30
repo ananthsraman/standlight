@@ -1258,7 +1258,7 @@ window.addEventListener('fs:beat', e => {
   if (V.beatCount >= need) { V.beatCount = 0; next(); }
 });
 window.addEventListener('fs:metronome-stop', () => { V.beatCount = 0; });
-window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) show(); });
+window.addEventListener('fs:beat-strip', e => { const pad = e.detail ? 10 : 0; if (pad === (V.stripPad || 0)) return; V.stripPad = pad; if (V.open) e.ready = show(); });
 window.addEventListener('fs:turn', e => { if (V.open) (e.detail > 0 ? next() : prev()); });
 
 function startAutoscroll() {

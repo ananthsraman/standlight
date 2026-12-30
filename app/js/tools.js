@@ -26,7 +26,7 @@ function focusPanel(el) { if (narrowScreen()) panels.forEach(o => { if (o.el !==
 function panel(id, title, body, { width = 360, onClose } = {}) {
   // a panel taken off the page some other way is forgotten (and stopped), so it is built again instead of 'brought forward' unseen
   if (panels.has(id) && !panels.get(id).el.isConnected) panels.get(id).close();
-  if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; p.fit(); return p; }
+  if (panels.has(id)) { const p = panels.get(id); p.el.classList.remove('min'); focusPanel(p.el); p.el.style.zIndex = ++zTop; p.fit(true); return p; }
   const saved = readJSON('fs.panel.' + id, null);
   const el = h('div', { class: 'fpanel', style: { width: width + 'px', left: (saved?.x ?? Math.max(10, innerWidth - width - 20)) + 'px', top: (saved?.y ?? 80 + panels.size * 30) + 'px', zIndex: ++zTop } });
   const head = h('div', { class: 'fp-head' }, h('h3', {}, title),
@@ -36,7 +36,8 @@ function panel(id, title, body, { width = 360, onClose } = {}) {
   el.append(head, bodyWrap);
   document.body.append(el);
   // keep inside viewport
-  const fit = () => { const r = el.getBoundingClientRect(); el.style.left = clamp(r.left, 4, innerWidth - Math.min(r.width, innerWidth) - 4) + 'px'; el.style.top = clamp(r.top, 4, innerHeight - 60) + 'px'; };
+  // whole: opened again from the menu, so show all of it, not only its title bar
+  const fit = whole => { const r = el.getBoundingClientRect(); el.style.left = clamp(r.left, 4, innerWidth - Math.min(r.width, innerWidth) - 4) + 'px'; el.style.top = clamp(r.top, 4, whole === true ? Math.max(4, innerHeight - r.height - 4) : innerHeight - 60) + 'px'; };
   fit();
   let drag = null;
   head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop }; head.setPointerCapture(e.pointerId); el.style.zIndex = ++zTop; });
@@ -161,7 +162,8 @@ function schedule() {
 const BEATS = [];
 let lightRaf = 0, frameMs = 1000 / 60, lastFrame = 0, shownLvl = -1, stripOn = false;
 // The reader fits its pages inside the strip while it shows
-const setStrip = on => { if (on !== stripOn) { stripOn = on; window.dispatchEvent(new CustomEvent('fs:beat-strip', { detail: on })); } };
+// Returns the reader's redraw when it has to fit its pages anew, so a start can wait for it
+const setStrip = on => { if (on === stripOn) return null; stripOn = on; const ev = new CustomEvent('fs:beat-strip', { detail: on }); window.dispatchEvent(ev); return ev.ready || null; };
 // The audio time reaching the speakers at a moment on the performance clock, allowing for output latency where reported
 export function heardTime(perfNow = performance.now()) {
   const c = audio(), ts = c.getOutputTimestamp?.();
@@ -192,17 +194,40 @@ function lightFrame(ts) {
   shownLvl = lvl;
   el.classList.toggle('show', lvl >= 0); el.classList.toggle('on', lvl > 0); el.classList.toggle('accent', lvl === 2);
 }
+let startToken = 0;
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+// Before beat 1: the strip is up, the reader has fitted its pages inside it, frames come steadily again and the audio clock
+// is moving (it can still be waking up on the first tap). Otherwise that work lands on beat 1 and its light comes late.
+async function readyForBeat1(c, redraw) {
+  const end = performance.now() + 700;
+  if (redraw) await Promise.race([redraw.catch(() => { }), new Promise(r => setTimeout(r, 600))]);
+  let a = c.currentTime, prev = await nextFrame(), steady = 0, moving = false;
+  while (performance.now() < end) {
+    const ts = await nextFrame();
+    steady = ts - prev < 25 ? steady + 1 : 0; prev = ts;
+    if (c.currentTime > a) moving = true;
+    if (steady >= 3 && moving) return;
+  }
+}
 export function startMetronome() {
   const c = audio();
   if (M.running) return;
-  M.running = true; M.beat = 0; M.subIdx = 0; M.bar = 0; M.nextTime = c.currentTime + 0.06;
+  M.running = true; M.beat = 0; M.subIdx = 0; M.bar = 0; M.nextTime = 1e12;
   BEATS.length = 0; shownLvl = -1; lastFrame = 0;
-  M.timer = setInterval(schedule, 25); schedule();
-  if (!lightRaf) lightRaf = requestAnimationFrame(lightFrame);
+  const token = ++startToken;
+  const el = document.querySelector('#viewer .metro-border'), show = !!el && M.mode !== 'audio' && state.settings.visualMetronome !== false;
+  const redraw = show ? setStrip(true) : null;
+  if (show) el.classList.add('show');
   updateMetroUI();
+  readyForBeat1(c, redraw).then(() => {
+    if (!M.running || token !== startToken) return;
+    M.nextTime = c.currentTime + 0.06;
+    M.timer = setInterval(schedule, 25); schedule();
+    if (!lightRaf) lightRaf = requestAnimationFrame(lightFrame);
+  });
 }
 export function stopMetronome() {
-  M.running = false; clearInterval(M.timer); BEATS.length = 0;
+  M.running = false; startToken++; clearInterval(M.timer); BEATS.length = 0;
   cancelAnimationFrame(lightRaf); lightRaf = 0; shownLvl = -1;
   document.querySelector('#viewer .metro-border')?.classList.remove('show', 'on', 'accent'); setStrip(false);
   $$('.beat').forEach(b => b.classList.remove('now'));

@@ -766,6 +766,8 @@ test('A tool panel left off screen by a rotation comes back, and opening it agai
     T.openTool('metronome'); await sleep(100);
     assert(onScreen(), 'opening it again brings it into view: ' + where());
     assert(el().querySelector('[aria-label=Close]').getBoundingClientRect().right <= innerWidth, 'its close button can be reached');
+    el().style.top = (innerHeight - 50) + 'px'; T.openTool('metronome'); await sleep(100);
+    assert(el().getBoundingClientRect().bottom <= innerHeight + 0.5, 'a panel left at the bottom shows whole when opened again: ' + where());
   } finally { T.closePanel('metronome'); }
 });
 
