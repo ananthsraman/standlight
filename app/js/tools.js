@@ -180,7 +180,8 @@ export function beatLevelAt(t) {
 }
 function lightFrame(ts) {
   lightRaf = M.running ? requestAnimationFrame(lightFrame) : 0;
-  if (lastFrame) { const d = ts - lastFrame; if (d > 4 && d < 40) frameMs += (d - frameMs) * 0.1; }
+  const gap = lastFrame ? ts - lastFrame : 0;
+  if (gap > 4 && gap < 40) frameMs += (gap - frameMs) * 0.1;
   lastFrame = ts;
   const el = document.querySelector('#viewer .metro-border'); if (!el) { shownLvl = -1; return; }
   const show = M.running && M.mode !== 'audio' && state.settings.visualMetronome !== false;
@@ -190,7 +191,7 @@ function lightFrame(ts) {
   const shift = (M.lightShift || 0) / 1000, shownAt = ts + frameMs, t = show ? heardTime(shownAt + frameMs / 2) - shift : 0;
   const lvl = show ? beatLevelAt(t) : -1;
   if (lvl === shownLvl) return;
-  if (lvl > 0 && window.fsBeatLog) { const b = BEATS.findLast(b => b.t <= t); const late = (heardTime(shownAt) - b.t) * 1000; window.fsBeatLog.push({ ms: late - shift * 1000, late, beat: b.beat, frame: ts }); }
+  if (lvl > 0 && window.fsBeatLog) { const b = BEATS.findLast(b => b.t <= t); const late = (heardTime(shownAt) - b.t) * 1000; window.fsBeatLog.push({ ms: late - shift * 1000, late, beat: b.beat, frame: ts, gap }); }
   shownLvl = lvl;
   el.classList.toggle('show', lvl >= 0); el.classList.toggle('on', lvl > 0); el.classList.toggle('accent', lvl === 2);
 }

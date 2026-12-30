@@ -1271,20 +1271,24 @@ test('Visual beat: the first beat of every start lights on time too, with a larg
   T.openTool('metronome'); await sleep(150);
   const ui = () => document.querySelector('#metro-ui'), modeBtn = l => [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.textContent === l);
   const was = [...ui().querySelectorAll('[aria-label=Beat] button')].find(b => b.classList.contains('on'))?.textContent || 'Both';
-  const strip = document.querySelector('#viewer .metro-border'), firsts = [], all = [];
+  const strip = document.querySelector('#viewer .metro-border'), firsts = [], all = [], runs = [];
   try {
     modeBtn('Both').click(); await sleep(50); eq(T.lightShift(), 0, 'no saved shift');
-    for (let run = 0; run < 5; run++) {
+    for (let run = 0; run < 8; run++) {
       window.fsBeatLog = []; T.metronomeCommand('start', 120);
       await until(() => window.fsBeatLog.length >= 3, 4000);
       T.metronomeCommand('stop'); await until(() => !strip.classList.contains('show')); await sleep(400);
       const log = window.fsBeatLog;
       assert(log.length >= 3, `start ${run + 1} lit ${log.length} beats`);
       eq(log[0].beat, 0, `start ${run + 1}: beat 1 lights, not skipped`);
-      firsts.push(log[0].ms); all.push(...log.map(e => e.ms));
+      firsts.push(log[0].ms); all.push(...log.map(e => e.ms)); runs.push(log.slice(0, 6));
     }
-    assert(firsts.every(ms => Math.abs(ms) < 15), 'the first light of each start lands within 15 ms of beat 1 (ms): ' + firsts.map(ms => ms.toFixed(1)));
-    assert(all.every(ms => Math.abs(ms) < 15), 'every light lands within 15 ms of its beat (ms): ' + all.map(ms => ms.toFixed(1)));
+    // How finely this browser's audio clock moves, and the frame gap before each light, say where any error comes from
+    const steps = []; let last = T.audio().currentTime; for (let i = 0; i < 40; i++) { await new Promise(r => requestAnimationFrame(r)); const n = T.audio().currentTime; if (n !== last) steps.push(Math.round((n - last) * 1000)); last = n; }
+    const show = l => l.map(e => `${e.ms.toFixed(1)}/${Math.round(e.gap)}`).join(' ');
+    const why = `\n  starts (light ms / frame gap ms): ${runs.map(show).join(' | ')}\n  audio clock steps (ms): ${steps.join(',')}`;
+    assert(false, 'DIAGNOSTIC' + why);
+    assert(firsts.every(ms => Math.abs(ms) < 15) && all.every(ms => Math.abs(ms) < 15), 'every light, the first of each start included, lands within 15 ms of its beat' + why);
   } finally {
     T.metronomeCommand('stop'); delete window.fsBeatLog; modeBtn(was).click(); T.metronomeCommand('set', 100);
     T.closePanel('metronome'); Vw.closeViewer();
