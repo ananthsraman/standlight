@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-29
+
 ### Fixed
 - A tool panel such as the metronome no longer stays mostly off screen after turning an iPad from landscape to portrait or making the window narrower: open panels move back into view, and opening one again from the menu brings it into view too.
 
