@@ -1076,6 +1076,16 @@ test("Practice Spot metronome: opening the Metronome panel while it runs keeps t
     sc.spots = sc.spots.filter(x => x.id !== sp.id); sc.bpm = was; await D.saveScore(sc);
   }
 });
+test('Dashboard: days in a row keeps yesterday\'s run until today reaches a minute, counted in the device\'s own days', async () => {
+  const Db = await import('../js/dashboard.js');
+  const at = (daysAgo, h, m = 0) => { const d = new Date(2026, 11, 31, h, m); d.setDate(d.getDate() - daysAgo); return d.getTime(); };
+  const now = at(0, 9, 30), yday = { start: at(1, 18), seconds: 234 };
+  eq(Db.streakDays([yday], now), 1, 'nothing yet today: yesterday\'s run stands');
+  eq(Db.streakDays([yday, { start: at(0, 9), seconds: 23 }], now), 1, '23 s today: yesterday\'s run still stands');
+  eq(Db.streakDays([yday, { start: at(0, 9), seconds: 82 }], now), 2, 'a minute today: today counts');
+  eq(Db.streakDays([{ start: at(2, 12), seconds: 300 }], now), 0, 'a gap yesterday ends the run');
+  eq(Db.streakDays([{ start: at(1, 23, 50), seconds: 120 }, { start: at(2, 0, 10), seconds: 120 }], now), 2, 'late-night and just-after-midnight sessions land on the days the device shows');
+});
 test('Notes: dated notes on a score and a setlist, saved at once, plain text, backed up', async () => {
   const N = await import('../js/notes.js'); const L = await import('../js/library.js');
   const o = {}; eq(N.addNote(o, '   '), null, 'empty notes ignored'); N.addNote(o, 'x'.repeat(5000)); eq(o.noteLog[0].text.length, N.MAX_NOTE, 'long notes capped');

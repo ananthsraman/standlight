@@ -4,6 +4,10 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- Days in a row on the Practice Dashboard keeps yesterday's run until today reaches a minute. A short session early in the day used to show 0 days.
+- The Dashboard's days are the device's own calendar days. Practice late in the evening or just after midnight could land on the wrong day away from UTC.
+
 ## [1.17.4] - 2026-12-30
 
 ### Fixed

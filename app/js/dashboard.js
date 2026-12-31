@@ -4,19 +4,27 @@ import { state, db, saveGoal, uid, notify } from './db.js';
 import { h, icon, btn, sheet, toast, promptDlg, fmtDur, saveFile } from './util.js';
 import { liveScores } from './model.js';
 
-const dayKey = t => new Date(t).toISOString().slice(0, 10);
+// days are the device's own calendar days, taken from when each session started (the stored day is a UTC date, a day off near midnight away from UTC)
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const practiceByDay = sessions => { const m = new Map(); for (const s of sessions) m.set(dayKey(s.start), (m.get(dayKey(s.start)) || 0) + s.seconds); return m; };
+// days in a row with a minute or more; today counts once it has a minute, and until then yesterday's run still stands
+export function streakDays(sessions, now = Date.now()) {
+  const byDay = practiceByDay(sessions), d = new Date(now); d.setHours(0, 0, 0, 0);
+  if (!((byDay.get(dayKey(d)) || 0) >= 60)) d.setDate(d.getDate() - 1);
+  let n = 0; while ((byDay.get(dayKey(d)) || 0) >= 60) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 const startOfWeek = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 
 export async function renderDashboard(content, top) {
   const L = await import('./library.js');
   L.topbar(top, { title: 'Practice Dashboard', actions: [btn('Report', () => report(), { icon: 'share', class: 'sm' }), btn('New Goal', () => editGoal(), { icon: 'target', class: 'sm primary' })] });
   const sessions = await db.all('sessions');
-  const byDay = new Map();
-  for (const s of sessions) byDay.set(s.day || dayKey(s.start), (byDay.get(s.day || dayKey(s.start)) || 0) + s.seconds);
+  const byDay = practiceByDay(sessions);
   const now = Date.now();
   const sum = since => sessions.filter(s => s.start >= since).reduce((a, s) => a + s.seconds, 0);
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  let streak = 0; { const d = new Date(today); if (!byDay.get(dayKey(d))) d.setDate(d.getDate() - 1); while (byDay.get(dayKey(d)) >= 60) { streak++; d.setDate(d.getDate() - 1); } }
+  const streak = streakDays(sessions, now);
   // heatmap: last 26 weeks
   const heat = h('div', { class: 'heat' });
   const start = new Date(today); start.setDate(start.getDate() - 7 * 25 - ((today.getDay() + 6) % 7)); // Monday, 26 weeks ago
@@ -95,7 +103,7 @@ async function report() {
   const since = Date.now() - 7 * 864e5;
   const rel = sessions.filter(s => s.start >= since);
   const per = new Map(); for (const s of rel) per.set(s.scoreId, (per.get(s.scoreId) || 0) + s.seconds);
-  const lines = [`Practice report — week ending ${new Date().toLocaleDateString()}`, `Total: ${fmtDur(rel.reduce((a, s) => a + s.seconds, 0))} across ${new Set(rel.map(s => s.day)).size} days`, '',
+  const lines = [`Practice report — week ending ${new Date().toLocaleDateString()}`, `Total: ${fmtDur(rel.reduce((a, s) => a + s.seconds, 0))} across ${new Set(rel.map(s => dayKey(s.start))).size} days`, '',
     ...[...per.entries()].sort((a, b) => b[1] - a[1]).map(([id, sec]) => `• ${state.scores.get(id)?.title || 'Free practice'} — ${fmtDur(sec)}`), '', 'Sent from Standlight'];
   const txt = lines.join('\n');
   sheet('Weekly Report', h('div', { class: 'dlg' }, h('div', { class: 'code' }, txt),
