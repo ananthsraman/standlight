@@ -816,6 +816,24 @@ test('Pen strokes land exactly where drawn and are saved (toolbar never covers t
   assert(Math.abs(y - 0.5) < 0.02, 'y lands at page middle, got ' + y); assert(Math.abs(midX - 0.5) < 0.1, 'x near middle, got ' + midX);
   await Vw.toggleAnnotate(); Vw.closeViewer(); await D.setSetting('twoUp', 'auto');
 });
+test('A typed text note is kept when Done is tapped with its box still open', async () => {
+  await D.setSetting('twoUp', 'never'); await Vw.openScore(S1.id, { page: 0 }); await sleep(500);
+  const before = (await D.getAnnotations(S1.id, S1.pages[0].uid))?.items.length || 0;
+  await Vw.toggleAnnotate(); await sleep(500);
+  document.querySelector('.atools button[title="Text"]').click(); await sleep(50);
+  const slot = document.querySelector('#viewer .pageslot'), r = slot.getBoundingClientRect(), ov = document.querySelector('.anno-input');
+  const pe = type => ov.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'mouse', clientX: r.left + r.width * 0.3, clientY: r.top + r.height * 0.2, bubbles: true, isPrimary: true, button: 0, buttons: 1 }));
+  pe('pointerdown'); pe('pointerup'); await until(() => document.querySelector('.ann-text-input'), 1000);
+  const ta = document.querySelector('.ann-text-input'); assert(ta, 'a text box opens where the page was tapped');
+  ta.value = 'cresc. here'; ta.dispatchEvent(new Event('input', { bubbles: true }));
+  [...document.querySelectorAll('#viewer button, .atools button')].find(b => b.textContent.trim() === 'Done').click();
+  await until(() => !Vw.V.annotating, 2000); await sleep(300);
+  const rec = await D.getAnnotations(S1.id, S1.pages[0].uid), items = rec?.items || [];
+  eq(items.length, before + 1, 'the note typed before Done is saved');
+  eq(items[items.length - 1]?.text, 'cresc. here');
+  items.pop(); await D.putAnnotations(rec);
+  Vw.closeViewer(); await D.setSetting('twoUp', 'auto');
+});
 test('An Apple Pencil on the page starts annotating and draws that stroke; Stage Lock and the setting stop it', async () => {
   await D.setSetting('twoUp', 'never'); await Vw.openScore(S1.id, { page: 0 }); await sleep(500);
   const before = (await D.getAnnotations(S1.id, S1.pages[0].uid))?.items.length || 0;
