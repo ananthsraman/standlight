@@ -70,6 +70,7 @@ export async function penStart(e, rec = penRecorder(e)) {
   else rec.live = { move: ev => { if (ev.target !== A.ov) onMove(ev); }, end: ev => { if (ev.target !== A.ov) onUp(ev); } };
 }
 export async function stopAnnotating() {
+  await commitText(); // a text box still open when the tools close keeps what was typed
   V.annotating = false;
   await flushNow();
   V.reserveTop = V.reserveBottom = 0;
