@@ -4,6 +4,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.17.6] - 2027-01-01
+
 ### Fixed
 - A typed text note is kept when Done is tapped, or the score is closed, while its box is still open. It used to be lost without a word.
 
